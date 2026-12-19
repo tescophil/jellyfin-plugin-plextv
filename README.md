@@ -2,6 +2,8 @@
 
 <p align="center"><img src="assets/logo.png" alt="Jellyfin Plex TV plugin logo" width="480"></p>
 
+<p align="center"><a href="https://jellywatch.app/hub/plex-tv"><img src="https://jellywatch.app/hub/plex-tv/badge.svg" alt="Listed on JellyWatch Hub"></a></p>
+
 A Jellyfin plugin that puts Plex's free live TV channels into Jellyfin Live TV, with a guide, recordings that work
 like any other Live TV channel, and **a check that each channel really streams video** before it shows up.
 It also **leaves out channels your other tuners already have** (for example the BBC and Pluto TV plugins), so the
