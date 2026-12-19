@@ -663,18 +663,4 @@ public class PlexController : ControllerBase
         _taskManager.QueueScheduledTask<ScheduledTasks.RefreshTask>();
         return Ok(new { Started = true, Message = "Refresh started. Channel checks take a few minutes; the guide follows." });
     }
-
-    /// <summary>Starts the Update Plex TV guide task now.</summary>
-    [HttpPost("UpdateGuide")]
-    [Authorize(Policy = "RequiresElevation")]
-    public IActionResult UpdateGuide()
-    {
-        if (_guide.IsRunning)
-        {
-            return Ok(new { Started = false, Message = "The guide is already being updated." });
-        }
-
-        _taskManager.QueueScheduledTask<ScheduledTasks.GuideTask>();
-        return Ok(new { Started = true, Message = "Guide update started." });
-    }
 }

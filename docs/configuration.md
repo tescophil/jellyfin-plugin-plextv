@@ -1,7 +1,7 @@
 # Settings
 
-Open **Dashboard > Plugins > Plex TV**. Status, Channels, Duplicates and Log show by default; **Show advanced**
-adds Lineup, Guide, Stream checks, Playback and Sources.
+Open **Dashboard > Plugins > Plex TV**. Status, Channels and Log show by default; **Show advanced**
+adds Duplicates, Lineup, Guide, Stream checks, Playback and Sources.
 
 ## Channels
 
@@ -38,8 +38,6 @@ filters for groups and channel names.
 | Extra pause after each guide request | 250 ms | |
 | Placeholder length | 60 minutes | For channels without a Plex guide. |
 | Programme pictures | on | Off makes Jellyfin's Refresh Guide much quicker on small servers. |
-
-**Update the guide now** runs the guide task straight away.
 
 ## Stream checks
 

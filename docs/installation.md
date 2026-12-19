@@ -37,7 +37,7 @@ The zip and an unpacked folder land in `dist/`.
 ## First run
 
 On startup the plugin adds the tuner **Plex TV (plugin)** and its guide to **Dashboard > Live TV**, then the task
-**Refresh Plex TV channels and check streams** fetches and checks the channels and starts **Update Plex TV guide**.
+**Refresh Plex TV channels and check streams** fetches and checks the channels, then fetches the guide.
 The first guide fetch takes a few minutes (one request per channel per day, paced). Open **Dashboard > Plugins >
 Plex TV** (or the Plex TV entry in the dashboard menu) to watch progress.
 

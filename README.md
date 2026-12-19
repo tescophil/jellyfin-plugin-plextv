@@ -22,8 +22,7 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
   720p/1080p). Jellyfin sees an ordinary TS tuner, so live viewing, pausing and recording all work; there is no HLS
   pass-through.
 - **A guide that doesn't hammer Plex.** Plex serves its guide one channel and one day per request. The plugin keeps
-  what it fetched, and the scheduled task **Update Plex TV guide** (every 6 hours and after each channel refresh)
-  only fetches days that are missing or old, paced to stay well under Plex's rate limit. Channels Plex has no
+  what it fetched, and each channel refresh (at startup and daily at 4am) only fetches days that are missing or old, paced to stay well under Plex's rate limit. Channels Plex has no
   guide for (it answers 404) get **placeholder entries** named after the channel, so they still appear in the guide
   and can be recorded by time.
 - **Stream health checks.** The task **Refresh Plex TV channels and check streams** (at startup and every day at
@@ -56,7 +55,7 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
   as "and") or by guide id (tvg-id, call sign, Plex's channel slug). **Loose** matching also ignores filler words such
   as TV, Channel and The, and lets one name be the start of the other.
 - **Always keep / always skip** lists override the check for single channels.
-- The **Duplicates** tab lists every channel left out, which tuner has it, what matched and how it was found to work,
+- The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
   plus channels that were kept because the other copy didn't work.
 
 ## Requirements
