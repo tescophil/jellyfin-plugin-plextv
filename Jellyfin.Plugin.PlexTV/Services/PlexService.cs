@@ -95,26 +95,44 @@ public class PlexService
             var cfg = Plugin.Instance!.Configuration;
             var run = new RunSummary { Started = DateTimeOffset.UtcNow };
 
-            List<PlexChannel> fetched;
-            try
+            // Your regions first, then (with All regions on) every known region. A channel listed in more than one
+            // lineup is the same Plex channel (same guide key), so it is kept once, under the first region listing it.
+            var regions = ChannelStore.AllRegions(cfg);
+            var fetched = new List<PlexChannel>();
+            var keys = new HashSet<string>(StringComparer.Ordinal);
+            var okRegions = new HashSet<string>(StringComparer.Ordinal);
+            var lineups = new List<string>();
+            var regionIndex = 0;
+            foreach (var region in regions)
             {
-                (fetched, _) = await _client.FetchChannelsAsync(ct).ConfigureAwait(false);
+                Phase = regions.Count > 1 ? $"Fetching channels ({region.Code})" : "Fetching channels";
+                progress.Report(5.0 * regionIndex++ / regions.Count);
+                try
+                {
+                    var (list, lineup) = await _client.FetchChannelsAsync(region, ct).ConfigureAwait(false);
+                    fetched.AddRange(list.Where(c => keys.Add(c.Key)));
+                    okRegions.Add(region.Code);
+                    lineups.Add($"{region.Code}: {lineup} ({list.Count})");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Could not fetch the Plex channel list for region {Region}", region.Code);
+                    Activity.Add(ActivityKind.Error, $"Could not fetch the Plex channel list for region {region.Code}: {ex.Message}");
+                    var failLine = $"Region '{region.Code}' failed: {ex.Message}";
+                    run.Note = run.Note == null ? failLine : run.Note + "; " + failLine;
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Keep the previous lineup so a blip does not empty Live TV.
-                _logger.LogWarning(ex, "Could not fetch the Plex channel list");
-                Activity.Add(ActivityKind.Error, "Could not fetch the Plex channel list: " + ex.Message);
-                run.Note = "Could not fetch the channel list: " + ex.Message;
-                run.Finished = DateTimeOffset.UtcNow;
-                _store.SetRun(run);
-                return;
-            }
+
+            // Keep the previous list for any region that failed, so a blip does not empty the lineup.
+            var configured = regions.Select(r => r.Code).ToHashSet(StringComparer.Ordinal);
+            fetched.AddRange(_store.GetChannels().Where(c =>
+                configured.Contains(c.Region) && !okRegions.Contains(c.Region) && keys.Add(c.Key)));
+            Activity.Add(ActivityKind.Refresh, "Lineups: " + string.Join("; ", lineups));
 
             if (fetched.Count == 0)
             {
                 run.Finished = DateTimeOffset.UtcNow;
-                run.Note = "Plex returned no channels.";
+                run.Note ??= "Plex returned no channels.";
                 _store.SetRun(run);
                 return;
             }

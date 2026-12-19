@@ -8,9 +8,9 @@ All checked against the live service before the plugin was written.
 | --- | --- |
 | Anonymous token | `POST https://clients.plex.tv/api/v2/users/anonymous` with `X-Plex-Product`, `X-Plex-Version`, `X-Plex-Client-Identifier`, `X-Plex-Platform`; the answer's `authToken` is the token. |
 | Genres | `GET https://epg.provider.plex.tv/` (the `GridChannelFilter` list maps genre keys to names). |
-| Channel list | `GET https://epg.provider.plex.tv/lineups/plex/channels`. The lineup depends on the caller's IP address; its title says which country (“Plex Channels in GB”). Each channel has a `gridKey`, a `slug`, a logo, genre keys and a stream path in `Media[0].Part[0].key`. |
+| Channel list | `GET https://epg.provider.plex.tv/lineups/plex/channels`. The lineup depends on the caller's IP address; its title says which country (“Plex Channels in GB”). Sending `X-Forwarded-For: <an IP in another country>` gets that country's lineup. Each channel has a `gridKey`, a `slug`, a logo, genre keys and a stream path in `Media[0].Part[0].key`. |
 | Guide | `GET https://epg.provider.plex.tv/grid?channelGridKey=<gridKey>&date=YYYY-MM-DD` - one channel, one UTC day (runs a little either side of midnight). 404 means Plex has no guide for that channel. |
-| Stream | `GET https://epg.provider.plex.tv/library/parts/<id>.m3u8?X-Plex-Token=…` returns an HLS master playlist (needs the token). Its variant playlists stay on the provider, the segments come from the channel's own CDN. |
+| Stream | `GET https://epg.provider.plex.tv/library/parts/<id>.m3u8?X-Plex-Token=…` returns an HLS master playlist (needs the token). A channel outside the caller's country gets 404 “Channel not available in current location”, so for another region's channel the plugin sends that region's address with the master and variant playlist requests. Its variant playlists stay on the provider, the segments come from the channel's own CDN. |
 
 The provider answers about 500 requests a minute from one address (`x-ratelimit-limit`) and 429 beyond that, so
 every bulk request (guide days, stream checks) goes through one pacer (240 a minute by default).

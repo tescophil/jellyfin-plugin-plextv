@@ -22,6 +22,7 @@ public static class PendingChanges
     /// <summary>The Lineup tab settings that change the channel list Jellyfin gets, as text, by setting name.</summary>
     public static Dictionary<string, string> LineupSettings(PluginConfiguration cfg) => new()
     {
+        ["Your regions"] = Norm(cfg.Regions),
         ["Show channel numbers"] = cfg.ShowChannelNumbers ? "on" : "off",
         ["Channel numbering"] = string.Equals(cfg.ChannelNumbering, ChannelNumberings.Sequential, StringComparison.OrdinalIgnoreCase)
             ? "sequential" : "Plex TV's numbers",

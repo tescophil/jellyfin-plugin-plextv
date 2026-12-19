@@ -1,5 +1,8 @@
 namespace Jellyfin.Plugin.PlexTV.Models;
 
+/// <summary>A lineup to fetch: a code of your choice, and an IP address in that country (none = this server's own).</summary>
+public record RegionSpec(string Code, string? Ip);
+
 public class PlexProgramme
 {
     public DateTimeOffset Start { get; set; }
@@ -39,8 +42,14 @@ public class PlexChannel
 
     public string? CallSign { get; set; }
 
-    /// <summary>Country of the lineup Plex served ("GB", "US"...), from the lineup's title.</summary>
+    /// <summary>Code of the region (from the Regions settings) whose lineup listed this channel first: "local", "uk"...</summary>
     public string Region { get; set; } = string.Empty;
+
+    /// <summary>Country of that lineup as Plex names it ("GB", "US"...), from the lineup's title. Empty for Plex's international lineup.</summary>
+    public string Country { get; set; } = string.Empty;
+
+    /// <summary>What to show for the region: Plex's country ("GB"), else the region code in capitals.</summary>
+    public string RegionLabel() => string.IsNullOrEmpty(Country) ? Region.ToUpperInvariant() : Country;
 
     public string Name { get; set; } = string.Empty;
 
@@ -108,6 +117,9 @@ public class RunSummary
 
 public class StoredState
 {
+    /// <summary>2 from v1.1.0, when channels gained a region code and a country.</summary>
+    public int Version { get; set; }
+
     public List<PlexChannel> Channels { get; set; } = new();
     public Dictionary<string, ChannelHealth> Health { get; set; } = new();
     public DateTimeOffset? LastRefresh { get; set; }

@@ -5,7 +5,8 @@ adds Duplicates, Lineup, Guide, Stream checks, Playback and Sources.
 
 ## Channels
 
-The table lists every channel in Plex's lineup for your server's location. Tick or untick channels to include or
+The table lists every channel in the lineups of your regions, and with All regions on, the channels of every known
+region (Available until ticked); the Region column and filter show which lineup listed each one. Tick or untick channels to include or
 exclude them; numbers can be typed in the No. column when channel numbers are on. Changes wait for the next guide
 refresh (Refresh Channels) and are listed as pending until Jellyfin picks them up. Statuses: Working, Hidden (kept
 failing its check), Duplicate (left out by the duplicate check), Available (not ticked), Failing, Pending check.
@@ -25,7 +26,15 @@ Refresh Channels.
 
 ## Lineup
 
-Channel numbers (off, Plex's own or sequential, with an offset), group overrides (`regex => Group`) and exclude
+**Your regions**, one per line: `local` (this server's location, the default) or `code,ip-address` for another
+country, e.g. `uk,81.2.69.142`. Plex picks the lineup, and whether its channels may play, by the address, so the
+plugin sends that address (as `X-Forwarded-For`) when it reads that region's lineup and opens its channels'
+playlists. Channels of your regions are included by default.
+
+**All regions** (on by default) also lists the channels of every known region (Sources tab) as Available. A channel
+in several lineups is listed once, under the first region that has it.
+
+Also on this tab: channel numbers (off, Plex's own or sequential, with an offset), group overrides (`regex => Group`) and exclude
 filters for groups and channel names.
 
 ## Guide
@@ -51,7 +60,7 @@ transcoder struggles when the picture size changes. **Refresh Jellyfin's guide**
 
 ## Sources
 
-The plex.tv token endpoint, the live TV provider address (`https://epg.provider.plex.tv`), how often to get a new
+The known regions (`code,ip-address` per line; blank uses the built-in list of 17 countries), the plex.tv token endpoint, the live TV provider address (`https://epg.provider.plex.tv`), how often to get a new
 token (6 hours), the User-Agent, the server URL override and a stream capture switch for troubleshooting.
 **Test saved sources** gets a token, reads the channel list and one channel's guide, and shows an example stream
 address (token hidden).

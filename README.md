@@ -15,8 +15,10 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
   to Live TV, fetches the channels, checks them and loads the guide by itself.
 - **Signs in anonymously.** Plex's free channels need a token; the plugin gets an anonymous one from plex.tv and
   renews it every few hours (6 by default). No Plex account is needed.
-- **Your country's lineup.** Plex picks the channels from the address your server connects from, so a UK server gets
-  the UK lineup. DRM-protected channels are left out because they can't be repackaged.
+- **Your country's lineup, and others too.** Plex picks the channels from the address your server connects from, so
+  a UK server gets the UK lineup. Like the Pluto TV plugin you can add other countries (Lineup tab, Show advanced),
+  and by default the channels of 17 known countries are listed as Available to tick. DRM-protected channels are
+  left out because they can't be repackaged.
 - **Records natively.** Each channel in the playlist points back at the plugin, which follows Plex's HLS stream
   itself and hands Jellyfin one continuous MPEG-TS feed through Jellyfin's own ffmpeg (copy, or re-encode to a fixed
   720p/1080p). Jellyfin sees an ordinary TS tuner, so live viewing, pausing and recording all work; there is no HLS

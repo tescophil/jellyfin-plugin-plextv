@@ -217,7 +217,7 @@ public class PlexController : ControllerBase
         // Also stop when Jellyfin shuts down: a live stream never ends by itself, and an open request would hold up
         // the shutdown until systemd gives up and kills the server.
         using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.ApplicationStopping);
-        using var running = ActiveStreams.Start(name, channel.Region, channel.Key);
+        using var running = ActiveStreams.Start(name, channel.RegionLabel(), channel.Key);
         var statsKey = channel.Key;
         StreamStats.Opened(statsKey);
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
@@ -447,6 +447,7 @@ public class PlexController : ControllerBase
     {
         TokenUrl = PlexDefaults.TokenUrl,
         ProviderUrl = PlexDefaults.ProviderUrl,
+        KnownRegions = PlexDefaults.KnownRegions,
         UserAgent = PlexDefaults.UserAgent,
         DuplicatePriority = Jellyfin.Plugin.Shared.LiveTvDedupe.DedupeSettings.DefaultPriority
     });
@@ -470,8 +471,9 @@ public class PlexController : ControllerBase
         var ok = true;
         try
         {
-            var (channels, lineup) = await _client.FetchChannelsAsync(ct).ConfigureAwait(false);
-            lines.Add($"Channels: {lineup}, {channels.Count} channels");
+            var region = ChannelStore.ParseRegions(Cfg.Regions)[0];
+            var (channels, lineup) = await _client.FetchChannelsAsync(region, ct).ConfigureAwait(false);
+            lines.Add($"Channels ({region.Code}): {lineup}, {channels.Count} channels");
             ok &= channels.Count > 0;
             if (channels.Count > 0)
             {
@@ -531,7 +533,7 @@ public class PlexController : ControllerBase
             {
                 v.Channel.Key,
                 v.Channel.Name,
-                v.Channel.Region,
+                Region = v.Channel.RegionLabel(),
                 v.Group,
                 Logo = v.Channel.HasLogo ? v.Channel.Logo : null,
                 v.Channel.Summary,
