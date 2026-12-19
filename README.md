@@ -58,6 +58,16 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
 - The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
   plus channels that were kept because the other copy didn't work.
 
+## Screenshots
+
+### Status tab
+
+![Status tab: counters, Streaming now with two Plex channels being watched, and the channel cards with last streamed and times streamed](docs/images/status-tab.png)
+
+### Channels tab
+
+![Channels tab: totals including channels left out as duplicates, last refresh and the channel table filtered to Working channels](docs/images/channels-tab.png)
+
 ## Requirements
 
 - **Jellyfin 12.x or 10.11.x.** Each release has two builds; the plugin repository picks the right one.
