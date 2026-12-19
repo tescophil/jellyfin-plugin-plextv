@@ -1,0 +1,54 @@
+# How it works
+
+## Plex endpoints
+
+All checked against the live service before the plugin was written.
+
+| What | Request |
+| --- | --- |
+| Anonymous token | `POST https://clients.plex.tv/api/v2/users/anonymous` with `X-Plex-Product`, `X-Plex-Version`, `X-Plex-Client-Identifier`, `X-Plex-Platform`; the answer's `authToken` is the token. |
+| Genres | `GET https://epg.provider.plex.tv/` (the `GridChannelFilter` list maps genre keys to names). |
+| Channel list | `GET https://epg.provider.plex.tv/lineups/plex/channels`. The lineup depends on the caller's IP address; its title says which country (“Plex Channels in GB”). Each channel has a `gridKey`, a `slug`, a logo, genre keys and a stream path in `Media[0].Part[0].key`. |
+| Guide | `GET https://epg.provider.plex.tv/grid?channelGridKey=<gridKey>&date=YYYY-MM-DD` - one channel, one UTC day (runs a little either side of midnight). 404 means Plex has no guide for that channel. |
+| Stream | `GET https://epg.provider.plex.tv/library/parts/<id>.m3u8?X-Plex-Token=…` returns an HLS master playlist (needs the token). Its variant playlists stay on the provider, the segments come from the channel's own CDN. |
+
+The provider answers about 500 requests a minute from one address (`x-ratelimit-limit`) and 429 beyond that, so
+every bulk request (guide days, stream checks) goes through one pacer (240 a minute by default).
+
+## Channel refresh (startup, daily 4am)
+
+1. Get or reuse the token, fetch genres and the channel list; DRM channels are left out.
+2. Check each ticked channel's stream: master playlist, media playlist, then the first 64 KB of the newest segment,
+   which must be MPEG-TS with a video stream (or fMP4). Retries for 429/5xx/empty playlists. Channels failing
+   twice in a row are hidden.
+3. Duplicate check (below), then queue the guide task.
+
+## Guide task (every 6 hours, and after each refresh)
+
+For each channel sent to Jellyfin and each guide day, fetch the grid if it is missing or older than the set hours.
+Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin serves merges the days, trims overlaps
+and fills days without a Plex guide, and gaps of an hour or more, with placeholder entries. Then Jellyfin's
+Refresh Guide is started if anything changed.
+
+## Streams and recordings
+
+The M3U lists `…/PlexTV/live/<gridKey>.ts?key=…`. When Jellyfin tunes in, the plugin gets the master playlist with
+the current token, follows the best variant itself, downloads each segment, cleans its timestamps and pipes it
+through Jellyfin's ffmpeg into one continuous MPEG-TS stream. If the stream breaks, it restarts with a fresh token
+while keeping Jellyfin's feed alive. Because Jellyfin gets a plain TS stream, it records it like an aerial channel.
+
+## Duplicate check
+
+`Shared/ChannelDedupe.cs` has no dependency on the rest of the plugin:
+
+- `new ChannelDedupe("Plex", config, paths, services, httpFactory, logger)` - the name is the plugin's entry in the
+  priority list.
+- `FindSkipsAsync(channels, settings, ownTunerId, ct)` reads every other tuner's channels from Jellyfin
+  (`ITunerHost.GetChannels`, the cached lists from Jellyfin's last guide refresh), ranks each tuner by the priority
+  list, and returns which of the plugin's channels a higher-priority tuner has working, and why.
+- `Publish(channels, ownTunerId)` writes the plugin's channels and check results to
+  `<jellyfin data>/livetv-dedupe/<name>.json`, which the other plugins read instead of probing the stream.
+
+To add it to another plugin: copy the file, construct it with that plugin's name (`BBC`, `Pluto`), call `Publish`
+after the plugin's stream checks and `FindSkipsAsync` before building its playlist, and leave the returned channels
+out of the M3U and XMLTV.
