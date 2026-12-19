@@ -21,9 +21,10 @@ every bulk request (guide days, stream checks) goes through one pacer (240 a min
 2. Check each ticked channel's stream: master playlist, media playlist, then the first 64 KB of the newest segment,
    which must be MPEG-TS with a video stream (or fMP4). Retries for 429/5xx/empty playlists. Channels failing
    twice in a row are hidden.
-3. Duplicate check (below), then queue the guide task.
+3. Duplicate check (below).
+4. Guide update (next section).
 
-## Guide task (every 6 hours, and after each refresh)
+## Guide update (part of the channel refresh)
 
 For each channel sent to Jellyfin and each guide day, fetch the grid if it is missing or older than the set hours.
 Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin serves merges the days, trims overlaps

@@ -39,8 +39,6 @@ filters for groups and channel names.
 | Placeholder length | 60 minutes | For channels without a Plex guide. |
 | Programme pictures | on | Off makes Jellyfin's Refresh Guide much quicker on small servers. |
 
-**Update the guide now** runs the guide task straight away.
-
 ## Stream checks
 
 Turn checks on or off, hide failing channels, how many failures in a row before hiding (2) and how many channels are

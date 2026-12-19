@@ -11,8 +11,8 @@ namespace Jellyfin.Plugin.PlexTV.Services;
 
 /// <summary>
 /// Orchestrates a channel refresh: fetch Plex's lineup, check that each channel really streams, then work out which
-/// channels another tuner in Jellyfin already has (the shared duplicate check). The guide is fetched separately by
-/// <see cref="GuideCache"/> (Update Plex TV guide task), because it is one request per channel per day.
+/// channels another tuner in Jellyfin already has (the shared duplicate check). The refresh task then updates the
+/// guide through <see cref="GuideCache"/>, which caches it because it is one request per channel per day.
 /// </summary>
 public class PlexService
 {
