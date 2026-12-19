@@ -7,6 +7,23 @@
     "owner": "tescophil",
     "category": "LiveTV",
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
-    "versions": []
+    "versions": [
+      {
+        "version": "1.0.0.12",
+        "changelog": "First release of the Plex TV plugin, built on the Pluto TV plugin's design.\n\n- Plex's free live TV channels in Jellyfin Live TV, using an anonymous plex.tv token renewed every 6 hours. The\n  lineup follows your server's location; DRM-protected channels are left out.\n- M3U tuner with the plugin's own repackaging: each channel reaches Jellyfin as one continuous MPEG-TS stream, so\n  it plays and records natively (no HLS pass-through).\n- XMLTV guide from Plex's per-channel, per-day grid, cached and fetched by the new **Update Plex TV guide** task\n  (every 6 hours and after each refresh), paced under Plex's rate limit. Channels Plex has no guide for get\n  placeholder entries.\n- Stream health check that hides channels that don't really stream video.\n- Duplicate check, in a self-contained file shared with the BBC and Pluto TV plugins: channels a higher-priority\n  tuner already has working (default priority BBC > Pluto > Plex) are left out of the Plex playlist and guide\n  before Jellyfin imports them. Strict or loose name matching, guide id matching, always-keep and always-skip lists,\n  and a Duplicates tab listing every skipped channel and why. Other tuners' channels are never touched.\n- Same settings page as the Pluto TV plugin: Status, Channels, Duplicates, Log, plus advanced Lineup, Guide, Stream\n  checks, Playback and Sources tabs.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.0.0/plex-tv_1.0.0.12.zip",
+        "checksum": "8ac299adb0fc9759f8bb1294b42ea3b5",
+        "timestamp": "2026-12-19T15:14:52Z"
+      },
+      {
+        "version": "1.0.0.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\nFirst release of the Plex TV plugin, built on the Pluto TV plugin's design.\n\n- Plex's free live TV channels in Jellyfin Live TV, using an anonymous plex.tv token renewed every 6 hours. The\n  lineup follows your server's location; DRM-protected channels are left out.\n- M3U tuner with the plugin's own repackaging: each channel reaches Jellyfin as one continuous MPEG-TS stream, so\n  it plays and records natively (no HLS pass-through).\n- XMLTV guide from Plex's per-channel, per-day grid, cached and fetched by the new **Update Plex TV guide** task\n  (every 6 hours and after each refresh), paced under Plex's rate limit. Channels Plex has no guide for get\n  placeholder entries.\n- Stream health check that hides channels that don't really stream video.\n- Duplicate check, in a self-contained file shared with the BBC and Pluto TV plugins: channels a higher-priority\n  tuner already has working (default priority BBC > Pluto > Plex) are left out of the Plex playlist and guide\n  before Jellyfin imports them. Strict or loose name matching, guide id matching, always-keep and always-skip lists,\n  and a Duplicates tab listing every skipped channel and why. Other tuners' channels are never touched.\n- Same settings page as the Pluto TV plugin: Status, Channels, Duplicates, Log, plus advanced Lineup, Guide, Stream\n  checks, Playback and Sources tabs.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.0.0/plex-tv_1.0.0.11.zip",
+        "checksum": "b65f4a0d76dcae27b4315179906cefc5",
+        "timestamp": "2026-12-19T15:14:52Z"
+      }
+    ]
   }
 ]
