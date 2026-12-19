@@ -1,0 +1,389 @@
+using System.Collections.Concurrent;
+using System.Text;
+using Jellyfin.Plugin.PlexTV.Configuration;
+using Jellyfin.Plugin.PlexTV.Models;
+using Jellyfin.Plugin.Shared.LiveTvDedupe;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.PlexTV.Services;
+
+/// <summary>
+/// Orchestrates a channel refresh: fetch Plex's lineup, check that each channel really streams, then work out which
+/// channels another tuner in Jellyfin already has (the shared duplicate check). The guide is fetched separately by
+/// <see cref="GuideCache"/> (Update Plex TV guide task), because it is one request per channel per day.
+/// </summary>
+public class PlexService
+{
+    /// <summary>This plugin's name in the duplicate-check priority list.</summary>
+    public const string DedupeName = "Plex";
+
+    private readonly PlexClient _client;
+    private readonly ChannelStore _store;
+    private readonly HealthChecker _checker;
+    private readonly ChannelDedupe _dedupe;
+    private readonly ILogger<PlexService> _logger;
+    private readonly SemaphoreSlim _run = new(1, 1);
+
+    public PlexService(
+        PlexClient client,
+        ChannelStore store,
+        HealthChecker checker,
+        IServerConfigurationManager config,
+        IApplicationPaths paths,
+        IServiceProvider services,
+        IHttpClientFactory httpFactory,
+        ILogger<PlexService> logger)
+    {
+        _client = client;
+        _store = store;
+        _checker = checker;
+        _logger = logger;
+        _dedupe = new ChannelDedupe(DedupeName, config, paths, services, httpFactory, logger);
+    }
+
+    public bool IsRunning => _run.CurrentCount == 0;
+
+    /// <summary>0-100 while a refresh runs.</summary>
+    public double Progress { get; private set; }
+
+    /// <summary>Short description of the current step.</summary>
+    public string Phase { get; private set; } = string.Empty;
+
+    private sealed class Tee : IProgress<double>
+    {
+        private readonly PlexService _owner;
+        private readonly IProgress<double>? _inner;
+
+        public Tee(PlexService owner, IProgress<double>? inner)
+        {
+            _owner = owner;
+            _inner = inner;
+        }
+
+        public void Report(double value)
+        {
+            _owner.Progress = value;
+            _inner?.Report(value);
+        }
+    }
+
+    /// <summary>First-use helper so the playlist is never empty just because no scheduled run has happened yet.</summary>
+    public async Task EnsureChannelsAsync(CancellationToken ct)
+    {
+        if (_store.GetChannels().Count == 0)
+        {
+            await RefreshAsync(false, null, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task RefreshAsync(bool runHealthChecks, IProgress<double>? progress, CancellationToken ct)
+    {
+        if (!await _run.WaitAsync(0, ct).ConfigureAwait(false))
+        {
+            _logger.LogInformation("Plex TV refresh already running; skipping");
+            return;
+        }
+
+        try
+        {
+            Activity.Add(ActivityKind.Refresh, runHealthChecks ? "Refresh started: fetching channels and checking streams" : "Refresh started: fetching channels");
+            progress = new Tee(this, progress);
+            progress.Report(0);
+            Phase = "Fetching channels";
+            var cfg = Plugin.Instance!.Configuration;
+            var run = new RunSummary { Started = DateTimeOffset.UtcNow };
+
+            List<PlexChannel> fetched;
+            try
+            {
+                (fetched, _) = await _client.FetchChannelsAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Keep the previous lineup so a blip does not empty Live TV.
+                _logger.LogWarning(ex, "Could not fetch the Plex channel list");
+                Activity.Add(ActivityKind.Error, "Could not fetch the Plex channel list: " + ex.Message);
+                run.Note = "Could not fetch the channel list: " + ex.Message;
+                run.Finished = DateTimeOffset.UtcNow;
+                _store.SetRun(run);
+                return;
+            }
+
+            if (fetched.Count == 0)
+            {
+                run.Finished = DateTimeOffset.UtcNow;
+                run.Note = "Plex returned no channels.";
+                _store.SetRun(run);
+                return;
+            }
+
+            _store.ReplaceChannels(fetched);
+            run.Channels = fetched.Count;
+            progress.Report(5);
+
+            var included = _store.GetViews(cfg).Where(v => v.Included).Select(v => v.Channel).ToList();
+            if (runHealthChecks && cfg.HealthChecksEnabled && included.Count > 0)
+            {
+                Phase = "Checking streams";
+                await RunHealthChecksAsync(included, run, progress, ct).ConfigureAwait(false);
+            }
+
+            Phase = "Looking for channels other tuners already have";
+            progress.Report(92);
+            await RunDuplicateCheckAsync(included, cfg, run, ct).ConfigureAwait(false);
+
+            run.Finished = DateTimeOffset.UtcNow;
+            _store.SetRun(run);
+            progress.Report(100);
+            _logger.LogInformation(
+                "Plex TV refresh done: {Channels} channels, {Checked} checked, {Failed} failing",
+                run.Channels, run.Checked, run.Failed);
+            foreach (var (problem, count) in run.TopErrors ?? new Dictionary<string, int>())
+            {
+                Activity.Add(ActivityKind.Warning, $"Most common problem: {problem} ({count} channel{(count == 1 ? string.Empty : "s")})");
+            }
+
+            Activity.Add(ActivityKind.Refresh, $"Refresh finished: {run.Channels} channels, {run.Checked} checked, {run.Failed} failing, {_store.GetSkipped().Count} left out as duplicates");
+        }
+        finally
+        {
+            Phase = string.Empty;
+            _run.Release();
+        }
+    }
+
+    /// <summary>The duplicate-check settings, from the plugin configuration.</summary>
+    public static DedupeSettings DedupeSettingsOf(PluginConfiguration cfg) => new()
+    {
+        Enabled = cfg.DuplicateCheck,
+        Priority = cfg.DuplicatePriority,
+        RequireWorkingCopy = cfg.DuplicateRequireWorking,
+        LooseMatching = string.Equals(cfg.DuplicateMatching, "Loose", StringComparison.OrdinalIgnoreCase),
+        AlwaysKeep = cfg.DuplicateAlwaysKeep,
+        AlwaysSkip = cfg.DuplicateAlwaysSkip
+    };
+
+    /// <summary>The guide ids the duplicate check compares for one of our channels.</summary>
+    private static List<string> GuideIdsOf(PlexChannel c)
+    {
+        var ids = new List<string> { PlaylistBuilder.TvgId(c) };
+        if (!string.IsNullOrWhiteSpace(c.Slug))
+        {
+            ids.Add(c.Slug);
+        }
+
+        if (!string.IsNullOrWhiteSpace(c.CallSign))
+        {
+            ids.Add(c.CallSign);
+        }
+
+        return ids;
+    }
+
+    /// <summary>
+    /// Publishes our check results for the other plugins, then works out which of our channels a higher-priority
+    /// tuner already has working. Other tuners and their channels are only read, never changed.
+    /// </summary>
+    private async Task RunDuplicateCheckAsync(List<PlexChannel> included, PluginConfiguration cfg, RunSummary run, CancellationToken ct)
+    {
+        var health = _store.GetHealth();
+        var ours = included.Select(c => new DedupeChannel
+        {
+            Key = c.Key,
+            Name = c.Name,
+            GuideIds = GuideIdsOf(c),
+            Working = health.TryGetValue(c.Key, out var h) && h.LastChecked != null ? h.Healthy : null,
+            Published = !ChannelStore.IsHidden(cfg, health, c.Key)
+        }).ToList();
+
+        var settings = DedupeSettingsOf(cfg);
+        if (!settings.Enabled)
+        {
+            _store.SetSkipped(Array.Empty<SkippedChannel>());
+            _dedupe.Publish(ours, cfg.RegisteredTunerId);
+            return;
+        }
+
+        try
+        {
+            var result = await _dedupe.FindSkipsAsync(ours, settings, cfg.RegisteredTunerId, ct).ConfigureAwait(false);
+            var skipped = result.Skipped.Select(s => new SkippedChannel
+            {
+                Key = s.Key,
+                Name = s.Name,
+                MatchedBy = s.MatchedBy,
+                OtherName = s.OtherName,
+                OtherSource = s.OtherSource,
+                Reason = s.Reason
+            }).ToList();
+            _store.SetSkipped(skipped);
+            foreach (var s in ours)
+            {
+                s.Published &= !skipped.Any(k => k.Key == s.Key);
+            }
+
+            _dedupe.Publish(ours, cfg.RegisteredTunerId);
+            run.DuplicateNotes = result.Sources.Count == 0
+                ? new List<string> { "No other tuners in Live TV" }
+                : result.Sources.Concat(result.Notes).ToList();
+            run.DuplicatesKept = result.Kept.Select(k => k.Name + ": " + k.Reason).ToList();
+            Activity.Add(ActivityKind.Refresh, $"Duplicate check: {skipped.Count} channels left out; other sources: {string.Join("; ", run.DuplicateNotes)}");
+            foreach (var s in skipped.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                Activity.Add(ActivityKind.Info, "Left out as a duplicate: " + s.Reason, s.Name);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Keep the previous verdicts rather than suddenly adding every duplicate back.
+            _logger.LogWarning(ex, "Duplicate check failed; keeping the previous result");
+            Activity.Add(ActivityKind.Warning, "Duplicate check failed, previous result kept: " + ex.Message);
+            run.DuplicateNotes = new List<string> { "Check failed: " + ex.Message };
+        }
+    }
+
+    private async Task RunHealthChecksAsync(List<PlexChannel> channels, RunSummary run, IProgress<double> progress, CancellationToken ct)
+    {
+        var cfg = Plugin.Instance!.Configuration;
+        var results = new ConcurrentDictionary<string, (bool Ok, string? Error)>();
+        var samples = new ConcurrentDictionary<string, ConcurrentBag<string>>();
+        using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
+        var done = 0;
+        var total = channels.Count;
+
+        await Task.WhenAll(channels.Select(async channel =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var trace = new StringBuilder();
+                var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, ct).ConfigureAwait(false);
+                var clean = error == null ? null : HealthChecker.Sanitize(error);
+                results[channel.Key] = (ok, clean);
+                if (!ok && clean != null)
+                {
+                    var bag = samples.GetOrAdd(clean, _ => new ConcurrentBag<string>());
+                    if (bag.Count < 2)
+                    {
+                        bag.Add($"### {channel.Name} ({channel.Key}) -> {clean}\n{trace}");
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogDebug(ex, "Health check skipped for {Channel}", channel.Name);
+            }
+            finally
+            {
+                gate.Release();
+                var n = Interlocked.Increment(ref done);
+                progress.Report(5 + (85.0 * n / total));
+            }
+        })).ConfigureAwait(false);
+
+        run.Checked = results.Count;
+        run.TopErrors = results.Values
+            .Where(v => !v.Ok && v.Error != null)
+            .GroupBy(v => v.Error!)
+            .OrderByDescending(g => g.Count())
+            .Take(5)
+            .ToDictionary(g => g.Key, g => g.Count());
+        run.Samples = samples
+            .OrderByDescending(kv => results.Values.Count(v => v.Error == kv.Key))
+            .Take(5)
+            .SelectMany(kv => kv.Value)
+            .Select(HealthChecker.Sanitize)
+            .ToList();
+
+        // Network errors, timeouts or 401/403/429 on most channels point at our connection or token, not the channels.
+        var all = results.ToDictionary(k => k.Key, v => v.Value);
+        var systemic = all.Values.Count(v => !v.Ok && v.Error != null && IsSystemic(v.Error));
+        var deepFailed = all.Values.Count(v => !v.Ok && v.Error != null && v.Error.StartsWith("no decodable video", StringComparison.Ordinal));
+        var reachedDeep = deepFailed + all.Values.Count(v => v.Ok);
+
+        var unreliable = all.Count >= 10 && systemic > all.Count * 0.5;
+        if (!unreliable && cfg.DeepCheckWithFfmpeg && deepFailed >= 10 && deepFailed > reachedDeep * 0.8)
+        {
+            foreach (var key in all.Where(kv => !kv.Value.Ok && kv.Value.Error != null
+                                                && kv.Value.Error.StartsWith("no decodable video", StringComparison.Ordinal))
+                         .Select(kv => kv.Key).ToList())
+            {
+                all[key] = (true, null);
+            }
+
+            run.Note = $"ffmpeg could not decode {deepFailed} of {reachedDeep} channels whose streams otherwise look fine, so the ffmpeg result was ignored this run.";
+            _logger.LogWarning("{Note}", run.Note);
+        }
+
+        run.Failed = all.Count(r => !r.Value.Ok);
+        _store.ApplyHealth(all, !unreliable);
+        run.HealthResultsApplied = !unreliable;
+
+        if (unreliable)
+        {
+            run.Note = $"{systemic} of {all.Count} checks hit network/authorisation errors - looks like a connection or token problem, so channels were NOT hidden.";
+            _logger.LogWarning("{Note} Most common problems: {Errors}", run.Note, string.Join("; ", run.TopErrors.Select(e => $"{e.Key} x{e.Value}")));
+        }
+
+        var names = channels.GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.First().Name);
+        foreach (var (key, result) in all.Where(kv => !kv.Value.Ok)
+                     .OrderBy(kv => names.GetValueOrDefault(kv.Key, kv.Key), StringComparer.OrdinalIgnoreCase))
+        {
+            Activity.Add(ActivityKind.Warning, "Stream check failed: " + (result.Error ?? "unknown problem"), names.GetValueOrDefault(key, key));
+        }
+
+        if (!string.IsNullOrEmpty(run.Note))
+        {
+            Activity.Add(ActivityKind.Warning, run.Note);
+        }
+    }
+
+    /// <summary>"Empty playlist"-type answers and timeouts get one more try a couple of seconds later.</summary>
+    private async Task<(bool Ok, string? Error)> CheckWithRetryAsync(
+        PlexChannel channel, PluginConfiguration cfg, StringBuilder trace, CancellationToken ct)
+    {
+        try
+        {
+            // A check reads two playlists from Plex (master and media); pace them with the guide requests.
+            await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
+            var url = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
+            var result = await _checker.CheckAsync(url, cfg, ct, trace).ConfigureAwait(false);
+            if (!result.Ok && result.Error != null && IsRetryable(result.Error))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(result.Error.StartsWith("HTTP 429", StringComparison.Ordinal) ? 30 : 2), ct).ConfigureAwait(false);
+                await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
+                trace.AppendLine("--- first attempt: " + result.Error + " -> retrying ---");
+                url = await _client.GetStreamUrlAsync(channel, result.Error.StartsWith("HTTP 401", StringComparison.Ordinal), ct).ConfigureAwait(false);
+                result = await _checker.CheckAsync(url, cfg, ct, trace).ConfigureAwait(false);
+            }
+
+            return result;
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, "network error: " + ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return (false, "token error: " + ex.Message);
+        }
+    }
+
+    private static bool IsRetryable(string error) =>
+        error.StartsWith("playlist has no segments", StringComparison.Ordinal)
+        || error == "timed out"
+        || error.StartsWith("network error", StringComparison.Ordinal)
+        || error.StartsWith("HTTP 5", StringComparison.Ordinal)
+        || error.StartsWith("HTTP 401", StringComparison.Ordinal)
+        || error.StartsWith("HTTP 429", StringComparison.Ordinal);
+
+    private static bool IsSystemic(string error) =>
+        error.StartsWith("network error", StringComparison.Ordinal)
+        || error.StartsWith("token error", StringComparison.Ordinal)
+        || error == "timed out"
+        || error.StartsWith("HTTP 401", StringComparison.Ordinal)
+        || error.StartsWith("HTTP 403", StringComparison.Ordinal)
+        || error.StartsWith("HTTP 429", StringComparison.Ordinal);
+}

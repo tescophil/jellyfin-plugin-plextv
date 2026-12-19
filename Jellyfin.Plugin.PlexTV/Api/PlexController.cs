@@ -1,0 +1,680 @@
+using System.Security.Cryptography;
+using System.Text;
+using Jellyfin.Plugin.PlexTV.Configuration;
+using Jellyfin.Plugin.PlexTV.Services;
+using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.Configuration;
+using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Controller.Session;
+using MediaBrowser.Model.LiveTv;
+using MediaBrowser.Model.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+
+namespace Jellyfin.Plugin.PlexTV.Api;
+
+/// <summary>
+/// Playlist / guide / stream endpoints (protected by the plugin's access key, because Jellyfin's Live TV
+/// fetches them without credentials) plus admin endpoints used by the settings page.
+/// </summary>
+[ApiController]
+[Route("PlexTV")]
+public class PlexController : ControllerBase
+{
+    private readonly PlexService _service;
+    private readonly PlexClient _client;
+    private readonly ChannelStore _store;
+    private readonly GuideCache _guide;
+    private readonly PlaylistBuilder _builder;
+    private readonly StreamRemuxer _remuxer;
+    private readonly ITaskManager _taskManager;
+    private readonly ISessionManager _sessions;
+    private readonly ILiveTvManager _liveTv;
+    private readonly LiveTvRegistrar _registrar;
+    private readonly Microsoft.Extensions.Hosting.IHostApplicationLifetime _lifetime;
+    private readonly ILogger<PlexController> _logger;
+
+    public PlexController(
+        PlexService service,
+        PlexClient client,
+        ChannelStore store,
+        GuideCache guide,
+        PlaylistBuilder builder,
+        StreamRemuxer remuxer,
+        ITaskManager taskManager,
+        ISessionManager sessions,
+        ILiveTvManager liveTv,
+        LiveTvRegistrar registrar,
+        Microsoft.Extensions.Hosting.IHostApplicationLifetime lifetime,
+        ILogger<PlexController> logger)
+    {
+        _service = service;
+        _client = client;
+        _store = store;
+        _guide = guide;
+        _builder = builder;
+        _remuxer = remuxer;
+        _taskManager = taskManager;
+        _sessions = sessions;
+        _liveTv = liveTv;
+        _registrar = registrar;
+        _lifetime = lifetime;
+        _logger = logger;
+    }
+
+    private static PluginConfiguration Cfg => Plugin.Instance!.Configuration;
+
+    private bool KeyOk(string? key)
+    {
+        var expected = Encoding.UTF8.GetBytes(Cfg.AccessKey ?? string.Empty);
+        var actual = Encoding.UTF8.GetBytes(key ?? string.Empty);
+        return expected.Length > 0 && CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    private string BaseUrl()
+    {
+        var configured = Cfg.ServerBaseUrl?.Trim().TrimEnd('/');
+        return !string.IsNullOrEmpty(configured)
+            ? configured
+            : $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+    }
+
+    [HttpGet("playlist.m3u")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Playlist([FromQuery] string? key, CancellationToken ct)
+    {
+        if (!KeyOk(key))
+        {
+            return Unauthorized();
+        }
+
+        await _service.EnsureChannelsAsync(ct).ConfigureAwait(false);
+        return Content(_builder.BuildM3u(BaseUrl(), Cfg), "audio/x-mpegurl", Encoding.UTF8);
+    }
+
+    [HttpGet("guide.xml")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Guide([FromQuery] string? key, CancellationToken ct)
+    {
+        if (!KeyOk(key))
+        {
+            return Unauthorized();
+        }
+
+        await _service.EnsureChannelsAsync(ct).ConfigureAwait(false);
+        var xml = _builder.BuildXmltv(BaseUrl(), Cfg);
+
+        // Jellyfin reads the playlist just before the guide, so changes waiting for a guide refresh are in now.
+        if (Cfg.PendingChannelChanges is { Length: > 0 } pending)
+        {
+            Cfg.PendingChannelChanges = Array.Empty<string>();
+            Plugin.Instance!.SaveConfiguration();
+            Activity.Add(ActivityKind.Refresh, $"Jellyfin picked up {pending.Length} channel list change{(pending.Length == 1 ? string.Empty : "s")}");
+        }
+
+        return Content(xml, "application/xml", Encoding.UTF8);
+    }
+
+    /// <summary>Generated logo (initials on a coloured background) for channels Plex gives no logo for.</summary>
+    [HttpGet("icon/{key}.png")]
+    [AllowAnonymous]
+    public IActionResult Icon(string key)
+    {
+        var channel = _store.GetChannels().FirstOrDefault(c => c.Key == key);
+        if (channel == null)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return File(IconGenerator.GetPng(channel.Name), "image/png");
+    }
+
+    /// <summary>The channel's Plex HLS stream, with a current token (used when Jellyfin's ffmpeg can't be found).</summary>
+    [HttpGet("stream/{channelKey}.m3u8")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Stream(string channelKey, [FromQuery] string? key, CancellationToken ct)
+    {
+        if (!KeyOk(key))
+        {
+            return Unauthorized();
+        }
+
+        var channel = _store.GetChannels().FirstOrDefault(c => c.Key == channelKey);
+        if (channel == null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Redirect(await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Could not get a Plex token for a stream request");
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    /// <summary>
+    /// Playlist entries point here when "repackage streams" is on: the Plex stream, remuxed by ffmpeg into one
+    /// continuous MPEG-TS feed with smooth timestamps (see <see cref="StreamRemuxer"/>).
+    /// </summary>
+    [HttpGet("live/{channelKey}.ts")]
+    [AllowAnonymous]
+    public async Task Live(string channelKey, [FromQuery] string? key)
+    {
+        var ct = HttpContext.RequestAborted;
+        if (!KeyOk(key))
+        {
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var channel = _store.GetChannels().FirstOrDefault(c => c.Key == channelKey);
+        if (channel == null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (!_remuxer.Available)
+        {
+            _logger.LogWarning("Jellyfin's ffmpeg was not found; sending the Plex stream without repackaging");
+            Response.Redirect($"{BaseUrl()}/PlexTV/stream/{Uri.EscapeDataString(channelKey)}.m3u8?key={Uri.EscapeDataString(key!)}");
+            return;
+        }
+
+        // Get the stream address before answering, so a Plex outage gives Jellyfin a clean error.
+        string firstUrl;
+        try
+        {
+            firstUrl = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Could not get a Plex token for a stream request");
+            Response.StatusCode = StatusCodes.Status502BadGateway;
+            return;
+        }
+
+        // A restart after a failure asks Plex again with a new token, in case the old one stopped working.
+        async Task<string> GetUrl(bool fresh, CancellationToken token) =>
+            fresh ? await _client.GetStreamUrlAsync(channel, true, token).ConfigureAwait(false) : firstUrl;
+
+        var name = channel.Name;
+        Response.StatusCode = StatusCodes.Status200OK;
+        Response.ContentType = "video/mp2t";
+        Response.Headers.CacheControl = "no-store";
+        await Response.StartAsync(ct).ConfigureAwait(false);
+
+        // Jellyfin sometimes keeps a Live TV stream open after everyone has stopped watching it, and with a video mode
+        // that re-encodes, that costs a lot of CPU for nothing. Stop the stream ourselves then.
+        // Also stop when Jellyfin shuts down: a live stream never ends by itself, and an open request would hold up
+        // the shutdown until systemd gives up and kills the server.
+        using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.ApplicationStopping);
+        using var running = ActiveStreams.Start(name, channel.Region, channel.Key);
+        var statsKey = channel.Key;
+        StreamStats.Opened(statsKey);
+        var guard = StopWhenUnwatchedAsync(name, streamCts, running);
+        try
+        {
+            await _remuxer.CopyToAsync(GetUrl, PlexClient.UserAgent, Response.Body, name, streamCts.Token, running).ConfigureAwait(false);
+        }
+        finally
+        {
+            await streamCts.CancelAsync().ConfigureAwait(false);
+            await guard.ConfigureAwait(false);
+            StreamStats.Closed(statsKey);
+        }
+    }
+
+    /// <summary>
+    /// A channel name as Jellyfin lists it, for comparing names. The playlist turns commas into spaces and puts a
+    /// no-break space after a leading number ("5 on Plex TV") so Jellyfin doesn't cut it off as a channel number,
+    /// so Jellyfin's name has a no-break space where ours has a plain one. Any run of spaces counts as one space.
+    /// </summary>
+    internal static string Listed(string? n) =>
+        string.Join(' ', (n ?? string.Empty).Replace(',', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>How long a stream may run with no one watching its channel and nothing recording.</summary>
+    internal static TimeSpan UnwatchedLimit { get; set; } = TimeSpan.FromMinutes(2);
+
+    private async Task StopWhenUnwatchedAsync(string name, CancellationTokenSource stream, ActiveStream running)
+    {
+        var check = TimeSpan.FromSeconds(30);
+        var unwatchedSince = DateTime.UtcNow;
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(check, stream.Token).ConfigureAwait(false);
+                if (await InUseAsync(name, stream.Token).ConfigureAwait(false))
+                {
+                    unwatchedSince = DateTime.UtcNow;
+                    running.IdleSince = null;
+                }
+                else
+                {
+                    running.IdleSince ??= unwatchedSince;
+                }
+
+                if (running.IdleSince != null && DateTime.UtcNow - unwatchedSince >= UnwatchedLimit)
+                {
+                    _logger.LogInformation(
+                        "Plex stream for {Channel}: no one is watching this channel and nothing is recording; stopping it", name);
+                    Activity.Add(ActivityKind.Stream, "Nobody is watching or recording; stopping", name);
+                    await stream.CancelAsync().ConfigureAwait(false);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task<bool> InUseAsync(string name, CancellationToken ct)
+    {
+        try
+        {
+            var ours = Listed(name);
+            var known = _store.GetVisible(Cfg).Select(v => Listed(v.Channel.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var playing = _sessions.Sessions
+                .Where(s => s.NowPlayingItem?.Type == Jellyfin.Data.Enums.BaseItemKind.TvChannel)
+                .Select(s => Listed(s.NowPlayingItem.Name));
+
+            // A channel name we don't recognise (renamed in Jellyfin, say) might be this stream: keep it then.
+            if (playing.Any(p => string.Equals(p, ours, StringComparison.OrdinalIgnoreCase) || !known.Contains(p)))
+            {
+                return true;
+            }
+
+            // Only a recording of this channel keeps it going (before 1.1.12 any recording kept every stream alive).
+            // A recording whose channel we can't name might be this one: keep it then.
+            var recordings = await RecordingNowAsync(ct).ConfigureAwait(false);
+            return recordings.Any(r => string.Equals(r.Channel, ours, StringComparison.OrdinalIgnoreCase) || !known.Contains(r.Channel));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // If Jellyfin can't tell us, assume the stream is wanted.
+            _logger.LogDebug(ex, "Could not check whether Live TV is in use");
+            return true;
+        }
+    }
+
+    /// <summary>Jellyfin's Live TV recordings in progress right now: channel name (as Jellyfin lists it), programme, end.</summary>
+    private async Task<List<(string Channel, string Title, DateTime? Ends)>> RecordingNowAsync(CancellationToken ct) =>
+        RecordingNow(await _liveTv.GetTimers(new TimerQuery(), ct).ConfigureAwait(false));
+
+    private static List<(string Channel, string Title, DateTime? Ends)> RecordingNow(MediaBrowser.Model.Querying.QueryResult<TimerInfoDto> timers) =>
+        timers.Items
+            .Where(t => t.Status == RecordingStatus.InProgress)
+            .Select(t => (
+                Channel: Listed(t.ChannelName),
+                Title: t.Name ?? string.Empty,
+                Ends: t.EndDate == default ? (DateTime?)null : t.EndDate.AddSeconds(Math.Max(0, t.PostPaddingSeconds))))
+            .ToList();
+
+    // ---- admin endpoints (settings page) ----
+
+    /// <summary>The plugin's activity log (last 1000 entries), newer than <paramref name="after"/>.</summary>
+    [HttpGet("Activity")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult GetActivity([FromQuery] long after = 0) =>
+        Ok(Activity.Since(after).Select(e => new { e.Id, e.Time, Kind = e.Kind.ToString(), e.Channel, e.Message }));
+
+    /// <summary>
+    /// The Plex streams running right now, with who is watching each (Jellyfin sessions playing that channel).
+    /// A stream with no one watching is usually a recording, or one the idle guard is about to stop.
+    /// </summary>
+    [HttpGet("Streams")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> GetStreams(CancellationToken ct)
+    {
+        List<(string Channel, string Title, DateTime? Ends)>? recordings;
+        MediaBrowser.Model.Querying.QueryResult<TimerInfoDto>? timers;
+        try
+        {
+            timers = await _liveTv.GetTimers(new TimerQuery(), ct).ConfigureAwait(false);
+            recordings = RecordingNow(timers);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Could not read Live TV recordings");
+            timers = null;
+            recordings = null;
+        }
+
+        // Only count what is on Plex channels: other Live TV sources (another plugin, an aerial tuner) share the timers.
+        var known = _store.GetVisible(Cfg).Select(v => Listed(v.Channel.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var now0 = DateTime.UtcNow;
+        var upcoming = timers?.Items
+            .Where(t => known.Contains(Listed(t.ChannelName))
+                && t.Status != RecordingStatus.InProgress
+                && t.Status != RecordingStatus.Cancelled
+                && t.Status != RecordingStatus.Completed
+                && t.Status != RecordingStatus.Error
+                && t.EndDate > now0)
+            .OrderBy(t => t.StartDate)
+            .Select(t => new
+            {
+                Title = t.Name ?? string.Empty,
+                Episode = t.ProgramInfo?.EpisodeTitle,
+                Channel = t.ChannelName ?? string.Empty,
+                Start = t.StartDate,
+                End = t.EndDate,
+                Series = !string.IsNullOrEmpty(t.SeriesTimerId)
+            })
+            .ToList();
+
+        var playing = _sessions.Sessions
+            .Where(s => s.NowPlayingItem?.Type == Jellyfin.Data.Enums.BaseItemKind.TvChannel)
+            .Select(s => new
+            {
+                Channel = Listed(s.NowPlayingItem.Name),
+                Who = string.IsNullOrEmpty(s.DeviceName) ? (s.UserName ?? "Someone") : $"{s.UserName ?? "Someone"} ({s.DeviceName})",
+                Viewer = new
+                {
+                    User = s.UserName ?? "Someone",
+                    Device = s.DeviceName,
+                    s.Client,
+                    Address = s.RemoteEndPoint,
+                    Method = s.PlayState?.PlayMethod?.ToString(),
+                    Paused = s.PlayState?.IsPaused ?? false,
+                    VideoCodec = s.TranscodingInfo?.VideoCodec,
+                    AudioCodec = s.TranscodingInfo?.AudioCodec,
+                    VideoDirect = s.TranscodingInfo?.IsVideoDirect,
+                    AudioDirect = s.TranscodingInfo?.IsAudioDirect,
+                    Bitrate = s.TranscodingInfo?.Bitrate,
+                    Height = s.TranscodingInfo?.Height,
+                    HwAccel = s.TranscodingInfo?.HardwareAccelerationType?.ToString()
+                }
+            })
+            .ToList();
+        var now = DateTime.UtcNow;
+        var streams = ActiveStreams.List().Select(s =>
+        {
+            var (pid, cpu) = s.Ffmpeg();
+            return new
+            {
+                s.Name,
+                s.Region,
+                s.Started,
+                Seconds = (long)(now - s.Started).TotalSeconds,
+                FfmpegPid = pid,
+                FfmpegCpu = cpu,
+                Watchers = playing.Where(p => string.Equals(p.Channel, Listed(s.Name), StringComparison.OrdinalIgnoreCase))
+                    .Select(p => p.Who).Distinct().ToList(),
+                Viewers = playing.Where(p => string.Equals(p.Channel, Listed(s.Name), StringComparison.OrdinalIgnoreCase))
+                    .Select(p => p.Viewer).ToList(),
+                Recording = recordings?.Where(r => string.Equals(r.Channel, Listed(s.Name), StringComparison.OrdinalIgnoreCase))
+                    .Select(r => new { r.Title, r.Ends }).ToList(),
+                IdleSeconds = s.IdleSince is { } idle ? (long?)(now - idle).TotalSeconds : null
+            };
+        }).ToList();
+        return Ok(new
+        {
+            Streams = streams,
+            FfmpegCpu = streams.Sum(s => s.FfmpegCpu ?? 0),
+            JellyfinCpu = ActiveStreams.JellyfinPercent(),
+            MachineCpu = ActiveStreams.MachinePercent(),
+            Cores = Environment.ProcessorCount,
+            RecordingsKnown = recordings != null,
+            IdleLimitSeconds = (long)UnwatchedLimit.TotalSeconds,
+            Watching = playing.Count(p => known.Contains(p.Channel)),
+            RecordingCount = recordings?.Count(r => known.Contains(r.Channel)),
+            Upcoming = upcoming,
+            Stats = StreamStats.All()
+        });
+    }
+
+    [HttpPost("Activity/Clear")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult ClearActivity()
+    {
+        Activity.Clear();
+        return Ok();
+    }
+
+    [HttpGet("Defaults")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Defaults() => Ok(new
+    {
+        TokenUrl = PlexDefaults.TokenUrl,
+        ProviderUrl = PlexDefaults.ProviderUrl,
+        UserAgent = PlexDefaults.UserAgent,
+        DuplicatePriority = Jellyfin.Plugin.Shared.LiveTvDedupe.DedupeSettings.DefaultPriority
+    });
+
+    /// <summary>Tries the currently saved data sources and reports what each one returned.</summary>
+    [HttpPost("TestSources")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<IActionResult> TestSources(CancellationToken ct)
+    {
+        var lines = new List<string>();
+        try
+        {
+            await _client.GetTokenAsync(true, ct).ConfigureAwait(false);
+            lines.Add("Anonymous token: OK");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            return Ok(new { Ok = false, Lines = new[] { "Anonymous token: FAILED - " + ex.Message } });
+        }
+
+        var ok = true;
+        try
+        {
+            var (channels, lineup) = await _client.FetchChannelsAsync(ct).ConfigureAwait(false);
+            lines.Add($"Channels: {lineup}, {channels.Count} channels");
+            ok &= channels.Count > 0;
+            if (channels.Count > 0)
+            {
+                var (status, programmes, error) = await _client.FetchGridAsync(channels[0].GridKey, DateOnly.FromDateTime(DateTime.UtcNow), ct).ConfigureAwait(false);
+                lines.Add($"Guide for {channels[0].Name} today: " + (status == PlexClient.GridStatus.Ok ? $"{programmes.Count} programmes" : status + " (" + error + ")"));
+                lines.Add("Example stream URL: " + HealthChecker.Sanitize(await _client.GetStreamUrlAsync(channels[0], false, ct).ConfigureAwait(false)));
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or KeyNotFoundException)
+        {
+            ok = false;
+            lines.Add("Channels: FAILED - " + ex.Message);
+        }
+
+        return Ok(new { Ok = ok, Lines = lines });
+    }
+
+    [HttpGet("Status")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Status()
+    {
+        var cfg = Cfg;
+        var health = _store.GetHealth();
+        var (lastRefresh, lastRun) = _store.GetRunInfo();
+        var published = _store.GetVisible(cfg);
+        var skipped = cfg.DuplicateCheck ? _store.GetSkipped() : new Dictionary<string, Models.SkippedChannel>();
+        var noGuide = _guide.NoGuideToday();
+        var schemeNumbers = cfg.ShowChannelNumbers ? ChannelNumbers.SchemeNumbers(cfg, published) : new Dictionary<string, string>();
+        var customNumbers = ChannelNumbers.Overrides(cfg);
+        var publishedKeys = published.Select(v => v.Channel.Key).ToHashSet(StringComparer.Ordinal);
+        var channels = _store.GetViews(cfg).Select(v =>
+        {
+            health.TryGetValue(v.Channel.Key, out var h);
+            string state;
+            if (!v.Included)
+            {
+                state = "available";
+            }
+            else if (skipped.ContainsKey(v.Channel.Key))
+            {
+                state = "duplicate";
+            }
+            else if (ChannelStore.IsHidden(cfg, health, v.Channel.Key))
+            {
+                state = "hidden";
+            }
+            else if (h != null && h.LastChecked != null)
+            {
+                state = h.Healthy ? "working" : "failing";
+            }
+            else
+            {
+                state = "pending";
+            }
+
+            return new
+            {
+                v.Channel.Key,
+                v.Channel.Name,
+                v.Channel.Region,
+                v.Group,
+                Logo = v.Channel.HasLogo ? v.Channel.Logo : null,
+                v.Channel.Summary,
+                v.Included,
+                v.Overridden,
+                State = state,
+                Failures = h?.ConsecutiveFailures ?? 0,
+                PlexNumber = v.Channel.Number > 0 ? v.Channel.Number : (int?)null,
+                NoGuide = noGuide.Contains(v.Channel.GridKey),
+                Published = publishedKeys.Contains(v.Channel.Key),
+                SchemeNumber = schemeNumbers.TryGetValue(v.Channel.Key, out var scheme) ? scheme : null,
+                CustomNumber = customNumbers.TryGetValue(v.Channel.Key, out var custom) ? custom : null,
+                Error = !v.Included ? null
+                    : skipped.TryGetValue(v.Channel.Key, out var dup) ? "Duplicate of " + dup.Reason
+                    : (h?.LastAttemptError ?? h?.LastError)
+            };
+        }).ToList();
+
+        return Ok(new
+        {
+            Running = _service.IsRunning,
+            InLiveTv = _registrar.IsRegistered(),
+            IconVersion = IconGenerator.Version,
+            Progress = _service.Progress,
+            Phase = _service.Phase,
+            LastRefresh = lastRefresh,
+            LastRun = lastRun,
+            cfg.ShowChannelNumbers,
+            PendingChanges = cfg.PendingChannelChanges ?? Array.Empty<string>(),
+            Skipped = skipped.Values.OrderBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            Guide = new
+            {
+                Running = _guide.IsRunning,
+                Progress = _guide.Progress,
+                LastUpdate = _guide.LastUpdate,
+                Note = _guide.LastNote,
+                Cached = _guide.Stats().Days,
+                NotFound = _guide.Stats().NotFound,
+                Failed = _guide.Stats().Failed
+            },
+            TokenRenews = _client.TokenExpires,
+            Channels = channels
+        });
+    }
+
+    public class SelectRequest
+    {
+        public List<string> Keys { get; set; } = new();
+
+        /// <summary>true = include, false = exclude, null = follow the filters again.</summary>
+        public bool? Include { get; set; }
+    }
+
+    /// <summary>Includes/excludes channels from the checked and exported lineup (the checkboxes in the table).</summary>
+    [HttpPost("Select")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Select([FromBody] SelectRequest request)
+    {
+        var keys = (request.Keys ?? new List<string>()).ToHashSet(StringComparer.Ordinal);
+        _store.SetSelection(keys, request.Include);
+        if (keys.Count > 0)
+        {
+            var names = _store.GetChannels().Where(c => keys.Contains(c.Key)).Select(c => c.Name).ToList();
+            var what = names.Count is > 0 and <= 5 ? string.Join(", ", names) : keys.Count + " channels";
+            var change = request.Include switch
+            {
+                true => "Included " + what,
+                false => "Excluded " + what,
+                _ => what + " back to following the filters"
+            };
+            Activity.Add(ActivityKind.Info, change + "; waiting for a guide refresh");
+            PendingChanges.Add(change);
+        }
+
+        return Ok(new { Changed = keys.Count });
+    }
+
+    public class ChannelNumberRequest
+    {
+        public string Key { get; set; } = string.Empty;
+
+        /// <summary>The channel's number, or empty to go back to the numbering scheme's.</summary>
+        public string? Number { get; set; }
+    }
+
+    /// <summary>Sets a channel's number by hand, or puts it back to the numbering scheme's.</summary>
+    [HttpPost("ChannelNumber")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult SetChannelNumber([FromBody] ChannelNumberRequest request)
+    {
+        var plugin = Plugin.Instance!;
+        var channel = _store.GetChannels().FirstOrDefault(c => c.Key == request.Key);
+        var number = request.Number?.Trim();
+        if (channel == null || (!string.IsNullOrEmpty(number) && !ChannelNumbers.IsValid(number)))
+        {
+            return BadRequest(new { Message = "Channel numbers are a whole number, optionally with a sub-number, such as 101 or 101.1." });
+        }
+
+        var cfg = plugin.Configuration;
+        var overrides = ChannelNumbers.Overrides(cfg)
+            .Where(o => o.Key != channel.Key)
+            .Select(o => o.Key + "=" + o.Value)
+            .ToList();
+        if (!string.IsNullOrEmpty(number))
+        {
+            overrides.Add(channel.Key + "=" + number);
+        }
+
+        cfg.ChannelNumberOverrides = overrides.Order(StringComparer.Ordinal).ToArray();
+        var change = string.IsNullOrEmpty(number)
+            ? channel.Name + ": number set back to the numbering scheme's"
+            : channel.Name + ": number set to " + number;
+        Activity.Add(ActivityKind.Info, change + "; waiting for a guide refresh");
+        PendingChanges.Add(change);
+        var now = ChannelNumbers.For(cfg, _store.GetVisible(cfg));
+        return Ok(new { Number = now.TryGetValue(channel.Key, out var n) ? n : null });
+    }
+
+    [HttpPost("Refresh")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult Refresh()
+    {
+        if (_service.IsRunning)
+        {
+            return Ok(new { Started = false, Message = "A refresh is already running." });
+        }
+
+        // Run it as the scheduled task so it shows with a progress bar on the dashboard and under Scheduled Tasks.
+        _taskManager.QueueScheduledTask<ScheduledTasks.RefreshTask>();
+        return Ok(new { Started = true, Message = "Refresh started. Channel checks take a few minutes; the guide follows." });
+    }
+
+    /// <summary>Starts the Update Plex TV guide task now.</summary>
+    [HttpPost("UpdateGuide")]
+    [Authorize(Policy = "RequiresElevation")]
+    public IActionResult UpdateGuide()
+    {
+        if (_guide.IsRunning)
+        {
+            return Ok(new { Started = false, Message = "The guide is already being updated." });
+        }
+
+        _taskManager.QueueScheduledTask<ScheduledTasks.GuideTask>();
+        return Ok(new { Started = true, Message = "Guide update started." });
+    }
+}
