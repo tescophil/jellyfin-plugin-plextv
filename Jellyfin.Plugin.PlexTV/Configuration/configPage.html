@@ -361,7 +361,7 @@
                         <span class="ptv-spacer"></span>
                         <button id="btnIncludeShown" is="emby-button" type="button" class="raised" title="Tick every channel in the list below"><span>Include all shown</span></button>
                         <button id="btnExcludeShown" is="emby-button" type="button" class="raised" title="Untick every channel in the list below"><span>Exclude all shown</span></button>
-                        <button id="btnResetShown" is="emby-button" type="button" class="raised" title="Let your filter settings decide again"><span>Reset to filters</span></button>
+                        <button id="btnResetShown" is="emby-button" type="button" class="raised" title="Let your region and filter settings decide again"><span>Reset to filters</span></button>
                     </div>
 
                     <div class="ptv-tablewrap">
@@ -372,6 +372,7 @@
                                     <th style="cursor:default"></th>
                                     <th data-sort="Number" title="The channel number shown in Jellyfin">No.<span class="arrow"></span></th>
                                     <th data-sort="Name">Channel<span class="arrow"></span></th>
+                                    <th data-sort="Region">Region<span class="arrow"></span></th>
                                     <th data-sort="Group">Group<span class="arrow"></span></th>
                                     <th data-sort="State">Status<span class="arrow"></span></th>
                                     <th data-sort="Error" class="ptv-col-wide">Last problem<span class="arrow"></span></th>
@@ -381,6 +382,7 @@
                                     <th></th>
                                     <th></th>
                                     <th></th>
+                                    <th><select id="fRegion"></select></th>
                                     <th><select id="fGroup"></select></th>
                                     <th><select id="fState"></select></th>
                                     <th class="ptv-col-wide"><input id="fError" type="text" placeholder="Filter problem" /></th>
@@ -405,6 +407,27 @@
             <form id="PlexConfigForm">
                 <!-- ============ Lineup ============ -->
                 <div class="ptv-panel" data-panel="lineup">
+                    <fieldset class="verticalSection">
+                        <legend>Regions</legend>
+                        <div class="inputContainer">
+                            <label for="Regions" style="display:block">Your regions - included by default (one per line: <code>code</code> or <code>code,ip-address</code>)</label>
+                            <textarea id="Regions" class="ptv-area" rows="4"></textarea>
+                            <div class="fieldDescription">
+                                <code>local</code> uses this server's own location. For another country use an IP address located
+                                there, e.g. <code>uk,81.2.69.142</code>. Plex picks a lineup, and lets its channels play, by that address.
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="verticalSection">
+                        <legend>All regions</legend>
+                        <label class="emby-checkbox-label"><input id="FetchAllRegions" type="checkbox" is="emby-checkbox" /><span>Also list the channels of every known region (shown as Available)</span></label>
+                        <div class="fieldDescription">
+                            Channels outside your regions above are listed but not checked or sent to Jellyfin until you tick them in the Channels tab.
+                            A channel in more than one lineup is listed once, under the first region that has it. The list of regions is on the Sources tab.
+                        </div>
+                    </fieldset>
+
                     <fieldset class="verticalSection">
                         <legend>Channel numbers</legend>
                         <label class="emby-checkbox-label"><input id="ShowChannelNumbers" type="checkbox" is="emby-checkbox" /><span>Show channel numbers</span></label>
@@ -585,6 +608,11 @@
                             These are the Plex web addresses the plugin reads. Leave a field blank to use the built-in default
                             (shown in grey). Change them only if Plex moves or renames something. Use <b>Test sources</b> to check
                             the saved values work before the next scheduled run.
+                        </div>
+                        <div class="inputContainer">
+                            <label for="KnownRegions" style="display:block">Known regions to list (one <code>code,ip-address</code> per line; an IP address located in that country)</label>
+                            <textarea id="KnownRegions" class="ptv-area" rows="8" style="font-family:monospace"></textarea>
+                            <div class="fieldDescription">Used when "Also list the channels of every known region" is on. Each address was checked to get that country's Plex lineup in December 2026; addresses can stop working over time.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="TokenUrl">Anonymous token endpoint (plex.tv)</label>
@@ -831,6 +859,7 @@
                     var seen = {}; channels.forEach(function (c) { seen[f(c)] = 1; });
                     return Object.keys(seen).sort(function (a, b) { return a.localeCompare(b); });
                 };
+                fillSelect('fRegion', uniq(function (c) { return c.Region; }).map(function (v) { return { value: v, label: v }; }), 'All regions');
                 fillSelect('fGroup', uniq(function (c) { return c.Group; }).map(function (v) { return { value: v, label: v }; }), 'All groups');
                 var present = {};
                 channels.forEach(function (c) { present[c.State] = 1; });
@@ -894,10 +923,11 @@
 
             function filtered() {
                 var name = el('fName').value.trim().toLowerCase(),
-                    group = el('fGroup').value, state = el('fState').value,
+                    region = el('fRegion').value, group = el('fGroup').value, state = el('fState').value,
                     err = el('fError').value.trim().toLowerCase();
                 var rows = channels.filter(function (c) {
                     if (name && c.Name.toLowerCase().indexOf(name) < 0) { return false; }
+                    if (region && c.Region !== region) { return false; }
                     if (group && c.Group !== group) { return false; }
                     if (state && stateLabel(c) !== state) { return false; }
                     if (err && (c.Error || '').toLowerCase().indexOf(err) < 0) { return false; }
@@ -948,6 +978,7 @@
                         nameTd.title = c.Summary;
                     }
                     tr.appendChild(nameTd);
+                    cell(c.Region);
                     cell(c.Group);
                     var st = document.createElement('td');
                     var pill = document.createElement('span');
@@ -959,7 +990,7 @@
                 });
                 if (!rows.length) {
                     var tr = document.createElement('tr'), td = document.createElement('td');
-                    td.colSpan = 7; td.textContent = channels.length ? 'No channels match the filters.' : 'No channels yet. Click "Refresh Channels" to load the Plex channels.';
+                    td.colSpan = 8; td.textContent = channels.length ? 'No channels match the filters.' : 'No channels yet. Click "Refresh Channels" to load the Plex channels.';
                     tr.appendChild(td); body.appendChild(tr);
                 }
                 el('pageInfo').textContent = rows.length ? ((from + 1) + '-' + Math.min(from + view.size, rows.length) + ' of ' + rows.length +
@@ -981,7 +1012,7 @@
             ['fName', 'fError'].forEach(function (id) {
                 el(id).addEventListener('input', function () { view.page = 0; renderTable(); });
             });
-            ['fGroup', 'fState'].forEach(function (id) {
+            ['fRegion', 'fGroup', 'fState'].forEach(function (id) {
                 el(id).addEventListener('change', function () { view.page = 0; renderTable(); renderCounts(lastShowRunning); });
             });
             el('pageSize').addEventListener('change', function () { view.size = parseInt(el('pageSize').value, 10) || 25; view.page = 0; renderTable(); });
@@ -1433,10 +1464,10 @@
             });
 
             // ---------- settings ----------
-            var sourceFields = ['TokenUrl', 'ProviderUrl', 'UserAgent'];
-            var textFields = ['ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
+            var sourceFields = ['KnownRegions', 'TokenUrl', 'ProviderUrl', 'UserAgent'];
+            var textFields = ['Regions', 'ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
             var numFields = { GuideDays: 2, GuideCacheHours: 12, GuideRequestDelayMs: 250, ProviderRequestsPerMinute: 240, PlaceholderMinutes: 60, TokenHours: 6, FailureThreshold: 2, CheckConcurrency: 3 };
-            var boolFields = ['HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking'];
+            var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking'];
 
             function syncNumberOptions() { el('numberOptions').classList.toggle('ptv-off', !el('ShowChannelNumbers').checked); }
             el('ShowChannelNumbers').addEventListener('change', syncNumberOptions);
@@ -1449,7 +1480,7 @@
                     [].forEach.call(page.querySelectorAll('input[name=ChannelNumbering]'), function (r) { r.checked = r.value === scheme; });
                     el('ChannelNumberOffset').value = c.ChannelNumberOffset || 0;
                     syncNumberOptions();
-                    textFields.forEach(function (f) { el(f).value = c[f] || (f === 'VideoMode' ? 'Copy' : f === 'DuplicateMatching' ? 'Strict' : ''); });
+                    textFields.forEach(function (f) { el(f).value = c[f] || (f === 'VideoMode' ? 'Copy' : f === 'DuplicateMatching' ? 'Strict' : f === 'Regions' ? 'local' : ''); });
                     Object.keys(numFields).forEach(function (f) { el(f).value = c[f]; });
                     boolFields.forEach(function (f) { el(f).checked = !!c[f]; });
                     Dashboard.hideLoadingMsg();

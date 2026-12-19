@@ -313,6 +313,7 @@ public sealed partial class HlsFeeder
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        RegionRouting.Apply(req);
         req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
         using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
@@ -761,6 +762,7 @@ public sealed partial class HlsFeeder
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(TimeSpan.FromSeconds(8));
                 using var req = new HttpRequestMessage(HttpMethod.Get, seg.Uri);
+                RegionRouting.Apply(req);
                 req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
                 using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
                 resp.EnsureSuccessStatusCode();
@@ -811,6 +813,7 @@ public sealed partial class HlsFeeder
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         using var req = new HttpRequestMessage(HttpMethod.Get, uri);
+        RegionRouting.Apply(req);
         req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
         using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();

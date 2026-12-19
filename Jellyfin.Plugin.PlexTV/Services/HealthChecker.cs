@@ -166,6 +166,7 @@ public class HealthChecker
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        RegionRouting.Apply(req);
         req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
         using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
@@ -216,6 +217,7 @@ public class HealthChecker
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
         using var req = new HttpRequestMessage(HttpMethod.Get, keyUri);
+        RegionRouting.Apply(req);
         req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
         using var resp = await http.SendAsync(req, cts.Token).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
@@ -257,6 +259,7 @@ public class HealthChecker
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
         using var req = new HttpRequestMessage(HttpMethod.Get, segment);
+        RegionRouting.Apply(req);
         req.Headers.TryAddWithoutValidation("User-Agent", PlexClient.UserAgent);
         req.Headers.Range = new RangeHeaderValue(0, 65535);
         using var resp = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);

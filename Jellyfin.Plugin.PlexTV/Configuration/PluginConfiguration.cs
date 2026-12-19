@@ -11,6 +11,14 @@ public static class PlexDefaults
     /// <summary>The live TV provider: channel list, guide grid and streams. The lineup follows the server's IP address.</summary>
     public const string ProviderUrl = "https://epg.provider.plex.tv";
 
+    /// <summary>
+    /// Countries Plex has its own lineup for, each with an IP address located there (sent as X-Forwarded-For).
+    /// Checked against Plex in December 2026; addresses may stop working over time.
+    /// </summary>
+    public const string KnownRegions =
+        "us,45.50.96.71\nuk,81.2.69.142\nca,24.48.0.1\nau,1.120.0.1\nie,86.40.0.1\nde,81.169.145.1\nat,62.178.0.1\nch,85.1.0.1\n"
+        + "fr,90.84.0.1\nes,88.0.0.1\nit,79.0.0.1\nmx,189.203.0.1\nbr,200.147.0.1\nar,190.210.0.1\nco,181.48.0.1\npe,190.40.0.1\nin,49.36.0.1";
+
     public const string UserAgent =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36";
 }
@@ -38,6 +46,18 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Secret appended to the playlist/guide/stream URLs so only your server can use them.</summary>
     public string AccessKey { get; set; }
+
+    /// <summary>
+    /// One region per line (or separated by ';'): "code" or "code,ip". "local" (or no ip) uses the server's own
+    /// address. For another country give an IP address located there. Channels of these regions are included by default.
+    /// </summary>
+    public string Regions { get; set; } = "local";
+
+    /// <summary>Also list the channels of every known region (as "Available"), not just your own.</summary>
+    public bool FetchAllRegions { get; set; } = true;
+
+    /// <summary>Known regions to list, one <c>code,ip</c> per line. Blank = built-in list.</summary>
+    public string KnownRegions { get; set; } = string.Empty;
 
     /// <summary>Optional base URL Jellyfin should use to reach this plugin, e.g. http://127.0.0.1:8096.</summary>
     public string ServerBaseUrl { get; set; } = string.Empty;

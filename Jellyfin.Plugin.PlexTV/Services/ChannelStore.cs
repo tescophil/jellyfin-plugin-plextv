@@ -23,6 +23,54 @@ public class ChannelStore
         _logger = logger;
     }
 
+    public static List<RegionSpec> ParseRegions(string? text)
+    {
+        var list = new List<RegionSpec>();
+        var parts = (text ?? "local").Split(new[] { '\n', '\r', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var part in parts)
+        {
+            var bits = part.Split(',', 2, StringSplitOptions.TrimEntries);
+            var code = Regex.Replace(bits[0].ToLowerInvariant(), "[^a-z0-9_-]", string.Empty);
+            if (code.Length == 0 || list.Any(r => r.Code == code))
+            {
+                continue;
+            }
+
+            var ip = bits.Length > 1 && bits[1].Length > 0 ? bits[1] : null;
+            list.Add(new RegionSpec(code, ip));
+        }
+
+        if (list.Count == 0)
+        {
+            list.Add(new RegionSpec("local", null));
+        }
+
+        return list;
+    }
+
+    /// <summary>Your regions plus (optionally) every known region, yours first.</summary>
+    public static List<RegionSpec> AllRegions(PluginConfiguration cfg)
+    {
+        var list = ParseRegions(cfg.Regions);
+        if (cfg.FetchAllRegions)
+        {
+            var known = string.IsNullOrWhiteSpace(cfg.KnownRegions) ? PlexDefaults.KnownRegions : cfg.KnownRegions;
+            foreach (var r in ParseRegions(known))
+            {
+                if (!list.Any(x => x.Code == r.Code))
+                {
+                    list.Add(r);
+                }
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>The region a channel belongs to, from the current settings (null if it is no longer listed).</summary>
+    public static RegionSpec? RegionOf(PluginConfiguration cfg, PlexChannel channel) =>
+        AllRegions(cfg).FirstOrDefault(r => string.Equals(r.Code, channel.Region, StringComparison.OrdinalIgnoreCase));
+
     private string FilePath => Plugin.Instance!.StateFile("state.json");
 
     private void EnsureLoaded()
@@ -40,6 +88,19 @@ public class ChannelStore
                 if (File.Exists(FilePath))
                 {
                     _state = JsonSerializer.Deserialize<StoredState>(File.ReadAllText(FilePath)) ?? new StoredState();
+                }
+
+                if (_state.Version < 2)
+                {
+                    // Up to v1.0.1 there was one lineup and Region held its country: it now belongs to your first region.
+                    var first = ParseRegions(Plugin.Instance?.Configuration.Regions)[0].Code;
+                    foreach (var c in _state.Channels)
+                    {
+                        c.Country = c.Region;
+                        c.Region = first;
+                    }
+
+                    _state.Version = 2;
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException)
@@ -262,9 +323,17 @@ public class ChannelStore
 
     private static List<ChannelView> BuildViews(PluginConfiguration cfg, List<PlexChannel> channels, IReadOnlyDictionary<string, bool> selections)
     {
+        var regionOrder = AllRegions(cfg).Select(r => r.Code).ToList();
+        int RegionIndex(string code)
+        {
+            var i = regionOrder.IndexOf(code);
+            return i < 0 ? int.MaxValue : i;
+        }
+
         // Channels are published without numbers, so Jellyfin lists them by name: keep the same A to Z order here.
         var ordered = channels
             .OrderBy(c => c.Name, StringComparer.InvariantCultureIgnoreCase)
+            .ThenBy(c => RegionIndex(c.Region))
             .ToList();
 
         var filters = new Filters(cfg, selections);
@@ -294,6 +363,7 @@ public class ChannelStore
     {
         private readonly IReadOnlyDictionary<string, bool> _selections;
         private readonly List<(Regex Rx, string Group)> _rules;
+        private readonly HashSet<string> _myRegions;
         private readonly Regex? _groupRx;
         private readonly Regex? _nameRx;
 
@@ -301,6 +371,7 @@ public class ChannelStore
         {
             _selections = selections;
             _rules = ParseRules(cfg.CategoryRules);
+            _myRegions = ParseRegions(cfg.Regions).Select(r => r.Code).ToHashSet();
             _groupRx = BuildRegex(cfg.ExcludeGroups);
             _nameRx = BuildRegex(cfg.ExcludeChannels);
         }
@@ -331,7 +402,9 @@ public class ChannelStore
                 return (forced, true);
             }
 
-            var byFilters = !(_groupRx != null && _groupRx.IsMatch(group))
+            // Channels of the other known regions are listed as Available: ticking them in the table includes them.
+            var byFilters = _myRegions.Contains(c.Region)
+                            && !(_groupRx != null && _groupRx.IsMatch(group))
                             && !(_nameRx != null && _nameRx.IsMatch(c.Name));
             return (byFilters, false);
         }

@@ -137,7 +137,7 @@ public class PlexClient
     /// GET a provider JSON document with the token, paced by <see cref="ThrottleAsync"/>. A 401 gets one retry with a
     /// fresh token, a 429 one retry after the wait Plex asks for (at most a minute).
     /// </summary>
-    private async Task<(HttpStatusCode Status, string? Body)> GetAsync(string url, CancellationToken ct)
+    private async Task<(HttpStatusCode Status, string? Body)> GetAsync(string url, CancellationToken ct, string? forwardedFor = null)
     {
         var renewed = false;
         for (var attempt = 0; ; attempt++)
@@ -147,6 +147,12 @@ public class PlexClient
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             AddPlexHeaders(req);
             req.Headers.TryAddWithoutValidation("X-Plex-Token", token);
+            if (!string.IsNullOrWhiteSpace(forwardedFor))
+            {
+                // Plex picks the lineup (and which channels may play) from the viewer's address.
+                req.Headers.TryAddWithoutValidation("X-Forwarded-For", forwardedFor.Trim());
+            }
+
             var http = _httpFactory.CreateClient(NamedClient.Default);
             using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.Unauthorized && !renewed)
@@ -170,12 +176,12 @@ public class PlexClient
     // ---------------------------------------------------------------- channels
 
     /// <summary>The genre names Plex uses to group channels, by genre rating key.</summary>
-    private async Task<Dictionary<string, string>> FetchGenresAsync(CancellationToken ct)
+    private async Task<Dictionary<string, string>> FetchGenresAsync(RegionSpec region, CancellationToken ct)
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
-            var (status, body) = await GetAsync(Provider + "/", ct).ConfigureAwait(false);
+            var (status, body) = await GetAsync(Provider + "/", ct, region.Ip).ConfigureAwait(false);
             if (body == null)
             {
                 _logger.LogDebug("Plex provider root answered HTTP {Status}", (int)status);
@@ -215,10 +221,10 @@ public class PlexClient
     }
 
     /// <summary>Every channel in the lineup Plex serves to this server, with its category, logo and stream path.</summary>
-    public async Task<(List<PlexChannel> Channels, string Lineup)> FetchChannelsAsync(CancellationToken ct)
+    public async Task<(List<PlexChannel> Channels, string Lineup)> FetchChannelsAsync(RegionSpec region, CancellationToken ct)
     {
-        var genres = await FetchGenresAsync(ct).ConfigureAwait(false);
-        var (status, body) = await GetAsync(Provider + "/lineups/plex/channels", ct).ConfigureAwait(false);
+        var genres = await FetchGenresAsync(region, ct).ConfigureAwait(false);
+        var (status, body) = await GetAsync(Provider + "/lineups/plex/channels", ct, region.Ip).ConfigureAwait(false);
         if (body == null)
         {
             throw new HttpRequestException($"Plex's channel list answered HTTP {(int)status}");
@@ -227,7 +233,7 @@ public class PlexClient
         using var doc = JsonDocument.Parse(body);
         var mc = doc.RootElement.GetProperty("MediaContainer");
         var title = Str(mc, "title") ?? "Plex Channels";
-        var region = title.LastIndexOf(" in ", StringComparison.OrdinalIgnoreCase) is var i and > 0 ? title[(i + 4)..].Trim() : string.Empty;
+        var country = title.LastIndexOf(" in ", StringComparison.OrdinalIgnoreCase) is var i and > 0 ? title[(i + 4)..].Trim() : string.Empty;
         var result = new List<PlexChannel>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var skippedDrm = 0;
@@ -294,7 +300,8 @@ public class PlexClient
                     PartKey = part,
                     Slug = Str(c, "slug") ?? string.Empty,
                     CallSign = Str(c, "callSign"),
-                    Region = region,
+                    Region = region.Code,
+                    Country = country,
                     Name = (Str(c, "title") ?? gridKey).Trim(),
                     Number = int.TryParse(Str(c, "vcn"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0,
                     Group = group,
@@ -413,13 +420,17 @@ public class PlexClient
     {
         var token = await GetTokenAsync(freshToken, ct).ConfigureAwait(false);
         var path = channel.PartKey.StartsWith('/') ? channel.PartKey : "/" + channel.PartKey;
-        return Provider + path
+        var url = Provider + path
                + "?X-Plex-Token=" + Uri.EscapeDataString(token)
                + "&X-Plex-Client-Identifier=" + Uri.EscapeDataString(Cfg.ClientId)
                + "&X-Plex-Product=" + Uri.EscapeDataString(Product)
                + "&X-Plex-Version=" + Version
                + "&X-Plex-Platform=" + Platform
                + "&X-Plex-Device=Linux";
+
+        // A channel from another region's lineup only opens with that region's address.
+        RegionRouting.Register(url, ChannelStore.RegionOf(Cfg, channel)?.Ip);
+        return url;
     }
 
     // ---------------------------------------------------------------- JSON helpers
