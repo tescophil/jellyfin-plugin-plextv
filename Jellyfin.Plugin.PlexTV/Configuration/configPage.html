@@ -251,7 +251,7 @@
             <div class="ptv-tabs" role="tablist">
                 <button type="button" class="ptv-tab active" data-tab="status">Status</button>
                 <button type="button" class="ptv-tab" data-tab="channels">Channels</button>
-                <button type="button" class="ptv-tab" data-tab="dupes">Duplicates</button>
+                <button type="button" class="ptv-tab ptv-adv" data-tab="dupes">Duplicates</button>
                 <button type="button" class="ptv-tab" data-tab="log">Log</button>
                 <button type="button" class="ptv-tab ptv-adv" data-tab="lineup">Lineup</button>
                 <button type="button" class="ptv-tab ptv-adv" data-tab="guide">Guide</button>
@@ -1532,7 +1532,7 @@
                 var tab = 'status', adv = false;
                 try { tab = sessionStorage.getItem('ptvTab') || 'status'; adv = localStorage.getItem('ptvAdvanced') === '1'; } catch (e) { }
                 setAdvanced(adv);
-                if (!adv && ['lineup', 'guide', 'health', 'livetv', 'sources'].indexOf(tab) >= 0) { tab = 'status'; }
+                if (!adv && ['dupes', 'lineup', 'guide', 'health', 'livetv', 'sources'].indexOf(tab) >= 0) { tab = 'status'; }
                 showTab(tab);
                 loadConfig();
                 startStreams();

@@ -56,7 +56,7 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
   as "and") or by guide id (tvg-id, call sign, Plex's channel slug). **Loose** matching also ignores filler words such
   as TV, Channel and The, and lets one name be the start of the other.
 - **Always keep / always skip** lists override the check for single channels.
-- The **Duplicates** tab lists every channel left out, which tuner has it, what matched and how it was found to work,
+- The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
   plus channels that were kept because the other copy didn't work.
 
 ## Requirements

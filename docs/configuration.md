@@ -1,7 +1,7 @@
 # Settings
 
-Open **Dashboard > Plugins > Plex TV**. Status, Channels, Duplicates and Log show by default; **Show advanced**
-adds Lineup, Guide, Stream checks, Playback and Sources.
+Open **Dashboard > Plugins > Plex TV**. Status, Channels and Log show by default; **Show advanced**
+adds Duplicates, Lineup, Guide, Stream checks, Playback and Sources.
 
 ## Channels
 
