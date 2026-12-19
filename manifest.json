@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.1.0.12",
+        "changelog": "- **Regions, like the Pluto TV plugin.** Lineup tab (Show advanced): **Your regions** (`local` or `code,ip-address`\n  per line, e.g. `uk,81.2.69.142`) and **All regions**, which lists the channels of every known region as Available\n  so you can tick the ones you want. The known regions (17 countries Plex has a lineup for) are on the Sources tab.\n- The plugin sends a region's address to Plex when it reads that lineup and when it opens one of its channels, so\n  channels from other countries play. A channel in several lineups is listed once, under the first region that has it.\n- The Channels table has a Region column and filter.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.1.0/plex-tv_1.1.0.12.zip",
+        "checksum": "690e42a21af30c70c3b13185f8d2ff04",
+        "timestamp": "2026-12-19T17:24:35Z"
+      },
+      {
+        "version": "1.1.0.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Regions, like the Pluto TV plugin.** Lineup tab (Show advanced): **Your regions** (`local` or `code,ip-address`\n  per line, e.g. `uk,81.2.69.142`) and **All regions**, which lists the channels of every known region as Available\n  so you can tick the ones you want. The known regions (17 countries Plex has a lineup for) are on the Sources tab.\n- The plugin sends a region's address to Plex when it reads that lineup and when it opens one of its channels, so\n  channels from other countries play. A channel in several lineups is listed once, under the first region that has it.\n- The Channels table has a Region column and filter.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.1.0/plex-tv_1.1.0.11.zip",
+        "checksum": "ae66612eb79902ca36ddd47bcfafc195",
+        "timestamp": "2026-12-19T17:24:35Z"
+      },
+      {
         "version": "1.0.1.12",
         "changelog": "- The Duplicates tab on the settings page now only shows with **Show advanced**, like the other setup tabs.\n- The guide is now updated as part of **Refresh Plex TV channels and check streams** (at startup and daily at 4am), like the Pluto TV plugin. The separate **Update Plex TV guide** task and the \"Update the guide now\" button are gone; Jellyfin removes the old task from Scheduled Tasks by itself.",
         "targetAbi": "12.0.0.0",
