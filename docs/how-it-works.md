@@ -31,6 +31,12 @@ Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin se
 and fills days without a Plex guide, and gaps of an hour or more, with placeholder entries. Then Jellyfin's
 Refresh Guide is started if anything changed.
 
+Programme pictures point at `/PlexTV/image?u=<picture>&s=<signature>` rather than at the picture's host. The plugin
+fetches the picture and sends it with an image type, because some partner hosts send pictures as
+`binary/octet-stream`, which Jellyfin refuses. Addresses that Plex escaped twice (`%2520` for a space) are fixed first.
+The signature is made with the access key, so the endpoint only fetches pictures that are in the guide. Pictures that
+are not really there are answered with 404, so Jellyfin skips them.
+
 ## Streams and recordings
 
 The M3U lists `…/PlexTV/live/<gridKey>.ts?key=…`. When Jellyfin tunes in, the plugin gets the master playlist with
