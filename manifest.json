@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.1.1.12",
+        "changelog": "- **Programme pictures that Jellyfin could not save now work.** Some guide pictures are addressed with escaping applied twice (`%2520` for a space, or `url=https%253A...` for an image resizer), so their hosts answered 403 or 400. The plugin now fixes those addresses.\n- Some hosts send pictures as `binary/octet-stream` rather than as an image, which Jellyfin refuses. Programme pictures now go through the plugin (`/PlexTV/image`), which sends them with the right image type and answers 404 for pictures that are not there, so Jellyfin skips them quietly. The picture addresses are signed with the access key, so only pictures that are in the guide are fetched.\n- Together these were most of the \"Unable to pre-cache\" warnings in Jellyfin's log after a guide refresh.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.1.1/plex-tv_1.1.1.12.zip",
+        "checksum": "133ae084faef8514043654ffc250acbf",
+        "timestamp": "2026-12-20T06:47:46Z"
+      },
+      {
+        "version": "1.1.1.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Programme pictures that Jellyfin could not save now work.** Some guide pictures are addressed with escaping applied twice (`%2520` for a space, or `url=https%253A...` for an image resizer), so their hosts answered 403 or 400. The plugin now fixes those addresses.\n- Some hosts send pictures as `binary/octet-stream` rather than as an image, which Jellyfin refuses. Programme pictures now go through the plugin (`/PlexTV/image`), which sends them with the right image type and answers 404 for pictures that are not there, so Jellyfin skips them quietly. The picture addresses are signed with the access key, so only pictures that are in the guide are fetched.\n- Together these were most of the \"Unable to pre-cache\" warnings in Jellyfin's log after a guide refresh.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.1.1/plex-tv_1.1.1.11.zip",
+        "checksum": "7d058d13dfd6b88d07f925ed8dd56364",
+        "timestamp": "2026-12-20T06:47:46Z"
+      },
+      {
         "version": "1.1.0.12",
         "changelog": "- **Regions, like the Pluto TV plugin.** Lineup tab (Show advanced): **Your regions** (`local` or `code,ip-address`\n  per line, e.g. `uk,81.2.69.142`) and **All regions**, which lists the channels of every known region as Available\n  so you can tick the ones you want. The known regions (17 countries Plex has a lineup for) are on the Sources tab.\n- The plugin sends a region's address to Plex when it reads that lineup and when it opens one of its channels, so\n  channels from other countries play. A channel in several lineups is listed once, under the first region that has it.\n- The Channels table has a Region column and filter.",
         "targetAbi": "12.0.0.0",
