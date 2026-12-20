@@ -34,6 +34,7 @@ public class PlexController : ControllerBase
     private readonly ILiveTvManager _liveTv;
     private readonly LiveTvRegistrar _registrar;
     private readonly Microsoft.Extensions.Hosting.IHostApplicationLifetime _lifetime;
+    private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<PlexController> _logger;
 
     public PlexController(
@@ -48,6 +49,7 @@ public class PlexController : ControllerBase
         ILiveTvManager liveTv,
         LiveTvRegistrar registrar,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime lifetime,
+        IHttpClientFactory httpFactory,
         ILogger<PlexController> logger)
     {
         _service = service;
@@ -61,6 +63,7 @@ public class PlexController : ControllerBase
         _liveTv = liveTv;
         _registrar = registrar;
         _lifetime = lifetime;
+        _httpFactory = httpFactory;
         _logger = logger;
     }
 
@@ -130,6 +133,69 @@ public class PlexController : ControllerBase
 
         Response.Headers.CacheControl = "public, max-age=86400";
         return File(IconGenerator.GetPng(channel.Name), "image/png");
+    }
+
+    /// <summary>
+    /// A programme picture from the guide, fetched from its host and sent with an image type. Some hosts send pictures
+    /// as binary/octet-stream, which Jellyfin refuses (see <see cref="GuideImages"/>). Only addresses the plugin put in
+    /// the guide are fetched: each carries a signature made with the access key.
+    /// </summary>
+    [HttpGet("image")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Image([FromQuery] string? u, [FromQuery] string? s, CancellationToken ct)
+    {
+        if (!GuideImages.SignatureOk(Cfg.AccessKey, u, s) || !GuideImages.IsWebAddress(u))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            var http = _httpFactory.CreateClient(MediaBrowser.Common.Net.NamedClient.Default);
+            using var resp = await http.GetAsync(u, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode)
+            {
+                _logger.LogDebug("Guide picture {Url} answered HTTP {Status}", u, (int)resp.StatusCode);
+                return NotFound();
+            }
+
+            if (resp.Content.Headers.ContentLength is > GuideImages.MaxBytes)
+            {
+                return NotFound();
+            }
+
+            await using var body = await resp.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[81920];
+            int read;
+            while ((read = await body.ReadAsync(chunk, timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                if (buffer.Length + read > GuideImages.MaxBytes)
+                {
+                    return NotFound();
+                }
+
+                buffer.Write(chunk, 0, read);
+            }
+
+            var bytes = buffer.ToArray();
+            var type = GuideImages.Detect(resp.Content.Headers.ContentType?.MediaType, bytes.AsSpan(0, Math.Min(bytes.Length, 16)));
+            if (type == null)
+            {
+                _logger.LogDebug("Guide picture {Url} is not a picture ({Type})", u, resp.Content.Headers.ContentType?.MediaType);
+                return NotFound();
+            }
+
+            Response.Headers.CacheControl = "public, max-age=86400";
+            return File(bytes, type);
+        }
+        catch (Exception ex) when ((ex is HttpRequestException or OperationCanceledException) && !ct.IsCancellationRequested)
+        {
+            _logger.LogDebug(ex, "Could not fetch guide picture {Url}", u);
+            return NotFound();
+        }
     }
 
     /// <summary>The channel's Plex HLS stream, with a current token (used when Jellyfin's ffmpeg can't be found).</summary>

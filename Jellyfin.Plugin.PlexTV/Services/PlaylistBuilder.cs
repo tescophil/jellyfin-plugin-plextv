@@ -70,7 +70,7 @@ public class PlaylistBuilder
     /// <summary>Plex's logo, or a generated one (initials on a colour) when Plex has none.</summary>
     private static string LogoOf(string baseUrl, PlexChannel c) =>
         c.HasLogo
-            ? c.Logo!
+            ? GuideImages.Normalize(c.Logo)!
             : $"{baseUrl}/PlexTV/icon/{Uri.EscapeDataString(c.Key)}.png?v={IconGenerator.Version}";
 
     public string BuildXmltv(string baseUrl, PluginConfiguration cfg)
@@ -127,7 +127,12 @@ public class PlaylistBuilder
 
                 if (cfg.GuideProgrammePictures && !string.IsNullOrEmpty(p.Icon))
                 {
-                    prog.Add(new XElement("icon", new XAttribute("src", Clean(p.Icon))));
+                    // Through /PlexTV/image, with any double escaping undone (see GuideImages).
+                    var picture = GuideImages.Normalize(Clean(p.Icon))!;
+                    var src = GuideImages.IsWebAddress(picture) && !string.IsNullOrEmpty(cfg.AccessKey)
+                        ? GuideImages.ProxyUrl(baseUrl, cfg.AccessKey, picture)
+                        : picture;
+                    prog.Add(new XElement("icon", new XAttribute("src", src)));
                 }
 
                 if (p.Season.HasValue && p.Episode.HasValue && p.Season > 0 && p.Episode > 0)
