@@ -493,16 +493,16 @@
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="GuideRequestDelayMs">Extra pause after each guide request (milliseconds)</label>
-                            <input id="GuideRequestDelayMs" is="emby-input" type="number" min="0" max="10000" step="100" />
+                            <input id="GuideRequestDelayMs" is="emby-input" type="number" min="0" max="10000" />
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="ProviderRequestsPerMinute">Most requests a minute to Plex (guide and stream checks)</label>
-                            <input id="ProviderRequestsPerMinute" is="emby-input" type="number" min="10" max="480" step="10" />
+                            <input id="ProviderRequestsPerMinute" is="emby-input" type="number" min="10" max="480" />
                             <div class="fieldDescription">Plex allows about 500 a minute from one address and refuses more for a while.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="PlaceholderMinutes">Length of placeholder entries (minutes)</label>
-                            <input id="PlaceholderMinutes" is="emby-input" type="number" min="15" max="360" step="15" />
+                            <input id="PlaceholderMinutes" is="emby-input" type="number" min="15" max="360" />
                             <div class="fieldDescription">Some channels have no Plex guide (Plex answers "not found"). They get entries named after the channel, so they still show in the guide and can be recorded by time.</div>
                         </div>
                         <label class="emby-checkbox-label"><input id="GuideProgrammePictures" type="checkbox" is="emby-checkbox" /><span>Programme pictures in the guide</span></label>
