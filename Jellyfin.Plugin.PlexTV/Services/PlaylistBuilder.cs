@@ -134,6 +134,12 @@ public class PlaylistBuilder
                         : picture;
                     prog.Add(new XElement("icon", new XAttribute("src", src)));
                 }
+                else if (!cfg.GuideProgrammePictures && ChannelLogos.PathFor(c) is { } logo)
+                {
+                    // The channel's logo instead of a blank card. A file path, not a web address, so Jellyfin's
+                    // Refresh Guide uses the saved file and downloads nothing per programme (see ChannelLogos).
+                    prog.Add(new XElement("icon", new XAttribute("src", logo)));
+                }
 
                 if (p.Season.HasValue && p.Episode.HasValue && p.Season > 0 && p.Episode > 0)
                 {
