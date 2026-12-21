@@ -15,7 +15,7 @@ All checked against the live service before the plugin was written.
 The provider answers about 500 requests a minute from one address (`x-ratelimit-limit`) and 429 beyond that, so
 every bulk request (guide days, stream checks) goes through one pacer (240 a minute by default).
 
-## Channel refresh (startup, daily 4am)
+## Channel refresh (startup, daily 3am)
 
 1. Get or reuse the token, fetch genres and the channel list; DRM channels are left out.
 2. Check each ticked channel's stream: master playlist, media playlist, then the first 64 KB of the newest segment,
@@ -26,8 +26,10 @@ every bulk request (guide days, stream checks) goes through one pacer (240 a min
 
 ## Guide update (part of the channel refresh)
 
-For each channel sent to Jellyfin and each guide day, fetch the grid if it is missing or older than the set hours.
-Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin serves merges the days, trims overlaps
+For each channel sent to Jellyfin and each UTC day the guide hours touch (28 by default), fetch the grid if it is
+missing or older than 12 hours, so the daily run always fetches afresh. Days Plex has no guide for are retried after
+24 hours, failed ones after an hour.
+Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin serves merges the days, stops at the end of the guide hours, trims overlaps
 and fills days without a Plex guide, and gaps of an hour or more, with placeholder entries. Then Jellyfin's
 Refresh Guide is started if anything changed.
 

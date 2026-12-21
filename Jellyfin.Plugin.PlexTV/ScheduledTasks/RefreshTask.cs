@@ -5,7 +5,7 @@ namespace Jellyfin.Plugin.PlexTV.ScheduledTasks;
 
 /// <summary>
 /// Keeps the channel list and stream health fresh, works out the duplicates, then updates the guide. Runs at startup
-/// and every day at 4am (an hour after the Pluto TV plugin's 3am run, so its check results are fresh).
+/// and every day at 3am.
 /// </summary>
 public class RefreshTask : IScheduledTask
 {
@@ -42,7 +42,7 @@ public class RefreshTask : IScheduledTask
         _registrar.Ensure();
 
         // Plex's guide is one request per channel per day, so it is cached: only days that are missing or older than
-        // the set hours are fetched, for the channels sent to Jellyfin.
+        // 12 hours are fetched, for the channels sent to Jellyfin.
         var fetched = await _guide.UpdateAsync(new Scaled(progress, 70, 0.3), cancellationToken).ConfigureAwait(false);
 
         // Reload Jellyfin's guide when there is something new for it: guide days, or a different set of channels.
@@ -62,7 +62,7 @@ public class RefreshTask : IScheduledTask
         yield return new TaskTriggerInfo
         {
             Type = TaskTriggerInfoType.DailyTrigger,
-            TimeOfDayTicks = TimeSpan.FromHours(4).Ticks
+            TimeOfDayTicks = TimeSpan.FromHours(3).Ticks
         };
     }
 

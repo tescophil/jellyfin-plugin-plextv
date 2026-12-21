@@ -482,18 +482,14 @@
                     <fieldset class="verticalSection">
                         <legend>Guide</legend>
                         <div class="fieldDescription">
-                            Plex gives its guide one channel and one day at a time, so the plugin keeps it and each channel refresh
-                            (<b>Refresh Plex TV channels and check streams</b>) only fetches days that are missing or old, one request at a time. Only channels sent to Jellyfin are fetched.
+                            Plex gives its guide one channel and one day at a time. Each channel refresh
+                            (<b>Refresh Plex TV channels and check streams</b>, daily at 3am) fetches the guide for the hours set below, one request at a time. Only channels sent to Jellyfin are fetched.
                         </div>
                         <div id="guideState" class="ptv-sub" style="margin:.8em 0"></div>
                         <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="GuideDays">Days of guide (today first)</label>
-                            <input id="GuideDays" is="emby-input" type="number" min="1" max="7" />
-                            <div class="fieldDescription">Each day is one request per channel.</div>
-                        </div>
-                        <div class="inputContainer">
-                            <label class="inputLabel inputLabelUnfocused" for="GuideCacheHours">Fetch a day again once it is this many hours old</label>
-                            <input id="GuideCacheHours" is="emby-input" type="number" min="1" max="72" />
+                            <label class="inputLabel inputLabelUnfocused" for="GuideHours">Hours of guide (from now)</label>
+                            <input id="GuideHours" is="emby-input" type="number" min="1" max="168" />
+                            <div class="fieldDescription">Plex sends its guide by UTC day, so this is one request per channel for each day these hours touch.</div>
                         </div>
                         <div class="inputContainer">
                             <label class="inputLabel inputLabelUnfocused" for="GuideRequestDelayMs">Extra pause after each guide request (milliseconds)</label>
@@ -594,7 +590,7 @@
                         </div>
                         <div class="fieldDescription">
                             Checks run with the scheduled task "Refresh Plex TV channels and check streams"
-                            (Dashboard &gt; Scheduled Tasks), at startup and every day at 4am. Hidden channels are still re-checked and come back automatically when they work again.
+                            (Dashboard &gt; Scheduled Tasks), at startup and every day at 3am. Hidden channels are still re-checked and come back automatically when they work again.
                         </div>
                     </fieldset>
                     <div class="ptv-save"><button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
@@ -1466,7 +1462,7 @@
             // ---------- settings ----------
             var sourceFields = ['KnownRegions', 'TokenUrl', 'ProviderUrl', 'UserAgent'];
             var textFields = ['Regions', 'ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
-            var numFields = { GuideDays: 2, GuideCacheHours: 12, GuideRequestDelayMs: 250, ProviderRequestsPerMinute: 240, PlaceholderMinutes: 60, TokenHours: 6, FailureThreshold: 2, CheckConcurrency: 3 };
+            var numFields = { GuideHours: 28, GuideRequestDelayMs: 250, ProviderRequestsPerMinute: 240, PlaceholderMinutes: 60, TokenHours: 6, FailureThreshold: 2, CheckConcurrency: 3 };
             var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking'];
 
             function syncNumberOptions() { el('numberOptions').classList.toggle('ptv-off', !el('ShowChannelNumbers').checked); }
