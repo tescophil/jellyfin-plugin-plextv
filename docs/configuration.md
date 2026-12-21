@@ -41,8 +41,7 @@ filters for groups and channel names.
 
 | Setting | Default | |
 | --- | --- | --- |
-| Days of guide | 2 | Today first. One request per channel per day. |
-| Fetch a day again after | 12 hours | Days Plex has no guide for are retried after 24 hours, failed ones after an hour. |
+| Hours of guide | 28 | From now. Plex sends its guide by UTC day: one request per channel for each day the hours touch. |
 | Most requests a minute to Plex | 240 | Shared by guide requests and stream checks. Plex refuses more than about 500. |
 | Extra pause after each guide request | 250 ms | |
 | Placeholder length | 60 minutes | For channels without a Plex guide. |

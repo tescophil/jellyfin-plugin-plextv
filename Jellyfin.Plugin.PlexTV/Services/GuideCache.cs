@@ -16,6 +16,9 @@ public class GuideCache
     private readonly PlexClient _client;
     private readonly ChannelStore _store;
     private readonly ILogger<GuideCache> _logger;
+    /// <summary>A day's guide that is older than this is fetched again, so the daily refresh always gets fresh data.</summary>
+    private static readonly TimeSpan RefetchAfter = TimeSpan.FromHours(12);
+
     private readonly object _lock = new();
     private readonly SemaphoreSlim _run = new(1, 1);
     private Dictionary<string, Day> _days = new(StringComparer.Ordinal);
@@ -101,15 +104,20 @@ public class GuideCache
         }
     }
 
-    /// <summary>The UTC days the guide covers: today and the following days, as many as set.</summary>
+    /// <summary>Hours of guide from now, as set.</summary>
+    public static int Hours(PluginConfiguration cfg) => Math.Clamp(cfg.GuideHours, 1, 168);
+
+    /// <summary>The UTC days the guide covers: today up to the day that holds the end of the set hours.</summary>
     public static List<DateOnly> Days(PluginConfiguration cfg)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        return Enumerable.Range(0, Math.Clamp(cfg.GuideDays, 1, 7)).Select(today.AddDays).ToList();
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+        var last = DateOnly.FromDateTime(now.AddHours(Hours(cfg)));
+        return Enumerable.Range(0, last.DayNumber - today.DayNumber + 1).Select(today.AddDays).ToList();
     }
 
     /// <summary>
-    /// Fetches the days that are missing or older than the set hours, for the channels sent to Jellyfin. Returns
+    /// Fetches the days that are missing or older than 12 hours, for the channels sent to Jellyfin. Returns
     /// how many requests were made.
     /// </summary>
     public async Task<int> UpdateAsync(IProgress<double>? progress, CancellationToken ct)
@@ -126,7 +134,6 @@ public class GuideCache
             var cfg = Plugin.Instance!.Configuration;
             var channels = _store.GetVisible(cfg).Select(v => v.Channel).ToList();
             var days = Days(cfg);
-            var maxAge = TimeSpan.FromHours(Math.Clamp(cfg.GuideCacheHours, 1, 72));
             var now = DateTimeOffset.UtcNow;
 
             var todo = new List<(PlexChannel Channel, DateOnly Day)>();
@@ -137,7 +144,7 @@ public class GuideCache
                     foreach (var day in days)
                     {
                         if (!_days.TryGetValue(Id(ch.GridKey, day), out var d)
-                            || now - d.Fetched > (d.Status == "failed" ? TimeSpan.FromHours(1) : d.Status == "notfound" ? TimeSpan.FromHours(24) : maxAge))
+                            || now - d.Fetched > (d.Status == "failed" ? TimeSpan.FromHours(1) : d.Status == "notfound" ? TimeSpan.FromHours(24) : RefetchAfter))
                         {
                             todo.Add((ch, day));
                         }
@@ -152,7 +159,7 @@ public class GuideCache
                 }
             }
 
-            Activity.Add(ActivityKind.Refresh, $"Guide update: {todo.Count} channel-days to fetch for {channels.Count} channels ({days.Count} days)");
+            Activity.Add(ActivityKind.Refresh, $"Guide update: {todo.Count} channel-days to fetch for {channels.Count} channels (next {Hours(cfg)} hours, {days.Count} UTC days)");
             var delay = TimeSpan.FromMilliseconds(Math.Clamp(cfg.GuideRequestDelayMs, 0, 10000));
             int ok = 0, missing = 0, failed = 0, done = 0;
             foreach (var (ch, day) in todo)
@@ -212,8 +219,8 @@ public class GuideCache
     }
 
     /// <summary>
-    /// The programmes for a channel over the guide days, sorted with overlaps trimmed. Days with no guide from Plex
-    /// are filled with placeholder entries named after the channel.
+    /// The programmes for a channel from the start of today (UTC) to the end of the set hours, sorted with overlaps
+    /// trimmed. Days with no guide from Plex are filled with placeholder entries named after the channel.
     /// </summary>
     public List<PlexProgramme> ProgrammesFor(PlexChannel channel, PluginConfiguration cfg)
     {
@@ -237,9 +244,9 @@ public class GuideCache
         }
 
         var from = new DateTimeOffset(days[0].ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var to = from.AddDays(days.Count);
+        var to = DateTimeOffset.UtcNow.AddHours(Hours(cfg));
         var sorted = all
-            .Where(p => p.Stop > from.AddHours(-6) && p.Start < to.AddHours(6))
+            .Where(p => p.Stop > from.AddHours(-6) && p.Start < to)
             .GroupBy(p => p.Start).Select(g => g.First())
             .OrderBy(p => p.Start)
             .Select(Copy)
@@ -268,7 +275,8 @@ public class GuideCache
         foreach (var day in empty)
         {
             var start = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-            filled.AddRange(Placeholders(channel, start, start.AddDays(1), block, result));
+            var end = start.AddDays(1) < to ? start.AddDays(1) : to;
+            filled.AddRange(Placeholders(channel, start, end, block, result));
         }
 
         for (var i = 0; i + 1 < result.Count; i++)

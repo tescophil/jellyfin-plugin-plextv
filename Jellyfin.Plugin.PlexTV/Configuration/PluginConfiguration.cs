@@ -120,11 +120,11 @@ public class PluginConfiguration : BasePluginConfiguration
 
     // ---- Guide ----
 
-    /// <summary>Days of guide (today first). Plex's guide is one request per channel per day.</summary>
-    public int GuideDays { get; set; } = 2;
-
-    /// <summary>A day's guide is fetched again once it is older than this.</summary>
-    public int GuideCacheHours { get; set; } = 12;
+    /// <summary>
+    /// Hours of guide from now. Plex's guide is one request per channel per UTC day, so the plugin fetches every UTC
+    /// day these hours touch.
+    /// </summary>
+    public int GuideHours { get; set; } = 28;
 
     /// <summary>Extra pause after each guide request, in milliseconds, on top of the overall request pacing.</summary>
     public int GuideRequestDelayMs { get; set; } = 250;
