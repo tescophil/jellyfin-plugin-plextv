@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.3.1.12",
+        "changelog": "- **Channel logos used as programme pictures now all look alike.** Each logo is put on its own 16:9 picture with a plain background and an even margin, scaled to fit, so no logo is cropped or runs to the edges of the card. Dark logos get a light background. Run Refresh Channels and then Refresh Guide once after updating to switch to the new pictures.\n- **Programme pictures in the guide are now off by default** for new installs; programmes show their channel's logo instead. With pictures on, Jellyfin saves a copy of every programme picture on each Refresh Guide, which on one Raspberry Pi meant about 106 minutes instead of 20 and about 11 GB of pictures. Existing installs keep their setting. The README explains the trade-off.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.3.1/plex-tv_1.3.1.12.zip",
+        "checksum": "407efb3941d0b0bc15989bd57d58816d",
+        "timestamp": "2026-12-21T11:14:24Z"
+      },
+      {
+        "version": "1.3.1.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Channel logos used as programme pictures now all look alike.** Each logo is put on its own 16:9 picture with a plain background and an even margin, scaled to fit, so no logo is cropped or runs to the edges of the card. Dark logos get a light background. Run Refresh Channels and then Refresh Guide once after updating to switch to the new pictures.\n- **Programme pictures in the guide are now off by default** for new installs; programmes show their channel's logo instead. With pictures on, Jellyfin saves a copy of every programme picture on each Refresh Guide, which on one Raspberry Pi meant about 106 minutes instead of 20 and about 11 GB of pictures. Existing installs keep their setting. The README explains the trade-off.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.3.1/plex-tv_1.3.1.11.zip",
+        "checksum": "55ff0871fcff6461ee433070f5f36950",
+        "timestamp": "2026-12-21T11:14:24Z"
+      },
+      {
         "version": "1.3.0.12",
         "changelog": "- **With \"Programme pictures in the guide\" turned off, programmes now show their channel's logo instead of a blank card.** The plugin saves each channel's logo once, in its data folder (`data/plextv/logos`), during Refresh Channels, and the guide points every programme at that saved file. Jellyfin uses a saved file where it is, so Refresh Guide still downloads nothing per programme and stays quick. After updating, run Refresh Channels and then Refresh Guide once to fill the pictures in.",
         "targetAbi": "12.0.0.0",
