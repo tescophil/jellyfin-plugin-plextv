@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.2.0.12",
+        "changelog": "- **Guide length is now set in hours, 28 by default** (was days, 2 by default). The plugin fetches every UTC day those hours touch and the guide it gives Jellyfin stops at the end of them.\n- **Removed the \"Fetch a day again once it is this many hours old\" setting.** Each refresh now fetches a day again when it is more than 12 hours old, so the daily run always brings a fresh guide while a restart soon after reuses what was just fetched.\n- **The daily refresh now runs at 3am by default** (was 4am). This only changes new installs: an existing server keeps the time saved in Dashboard > Scheduled Tasks.\n- **Fixed: Save on the Guide tab was refused with \"Please enter a valid value\".** The extra-pause field only accepted multiples of 100, so its own default of 250 failed. The guide number fields now accept any whole number in their range.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.2.0/plex-tv_1.2.0.12.zip",
+        "checksum": "8b7bbd8371481ef06f052a7ff9a90852",
+        "timestamp": "2026-12-21T07:00:58Z"
+      },
+      {
+        "version": "1.2.0.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Guide length is now set in hours, 28 by default** (was days, 2 by default). The plugin fetches every UTC day those hours touch and the guide it gives Jellyfin stops at the end of them.\n- **Removed the \"Fetch a day again once it is this many hours old\" setting.** Each refresh now fetches a day again when it is more than 12 hours old, so the daily run always brings a fresh guide while a restart soon after reuses what was just fetched.\n- **The daily refresh now runs at 3am by default** (was 4am). This only changes new installs: an existing server keeps the time saved in Dashboard > Scheduled Tasks.\n- **Fixed: Save on the Guide tab was refused with \"Please enter a valid value\".** The extra-pause field only accepted multiples of 100, so its own default of 250 failed. The guide number fields now accept any whole number in their range.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.2.0/plex-tv_1.2.0.11.zip",
+        "checksum": "2f7095a40c241a3ff7811f67643ef0f9",
+        "timestamp": "2026-12-21T07:00:58Z"
+      },
+      {
         "version": "1.1.1.12",
         "changelog": "- **Programme pictures that Jellyfin could not save now work.** Some guide pictures are addressed with escaping applied twice (`%2520` for a space, or `url=https%253A...` for an image resizer), so their hosts answered 403 or 400. The plugin now fixes those addresses.\n- Some hosts send pictures as `binary/octet-stream` rather than as an image, which Jellyfin refuses. Programme pictures now go through the plugin (`/PlexTV/image`), which sends them with the right image type and answers 404 for pictures that are not there, so Jellyfin skips them quietly. The picture addresses are signed with the access key, so only pictures that are in the guide are fetched.\n- Together these were most of the \"Unable to pre-cache\" warnings in Jellyfin's log after a guide refresh.",
         "targetAbi": "12.0.0.0",
