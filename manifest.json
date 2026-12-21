@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.2.1.12",
+        "changelog": "- **Tidier Guide tab.** \"Refresh Jellyfin's guide after each channel refresh\" now sits on the Guide tab as its last setting (it was on the Playback tab), and each guide checkbox has its own space instead of running into the one above. The Guide tab now looks the same in the Pluto TV, Plex TV and BBC Live TV plugins.\n- **Clearer help text for the guide refresh option:** \"Runs Jellyfin's Refresh Guide task when the plugin Refresh Channels task finishes, so new channels and programmes show up straight away. With this on you do not need your own schedule for it.\"",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.2.1/plex-tv_1.2.1.12.zip",
+        "checksum": "78c436eaf0267b7c216b49c1db39ddf5",
+        "timestamp": "2026-12-21T07:49:05Z"
+      },
+      {
+        "version": "1.2.1.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Tidier Guide tab.** \"Refresh Jellyfin's guide after each channel refresh\" now sits on the Guide tab as its last setting (it was on the Playback tab), and each guide checkbox has its own space instead of running into the one above. The Guide tab now looks the same in the Pluto TV, Plex TV and BBC Live TV plugins.\n- **Clearer help text for the guide refresh option:** \"Runs Jellyfin's Refresh Guide task when the plugin Refresh Channels task finishes, so new channels and programmes show up straight away. With this on you do not need your own schedule for it.\"",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.2.1/plex-tv_1.2.1.11.zip",
+        "checksum": "d8a3a22dddf85c0d71ffab12be11348c",
+        "timestamp": "2026-12-21T07:49:05Z"
+      },
+      {
         "version": "1.2.0.12",
         "changelog": "- **Guide length is now set in hours, 28 by default** (was days, 2 by default). The plugin fetches every UTC day those hours touch and the guide it gives Jellyfin stops at the end of them.\n- **Removed the \"Fetch a day again once it is this many hours old\" setting.** Each refresh now fetches a day again when it is more than 12 hours old, so the daily run always brings a fresh guide while a restart soon after reuses what was just fetched.\n- **The daily refresh now runs at 3am by default** (was 4am). This only changes new installs: an existing server keeps the time saved in Dashboard > Scheduled Tasks.\n- **Fixed: Save on the Guide tab was refused with \"Please enter a valid value\".** The extra-pause field only accepted multiples of 100, so its own default of 250 failed. The guide number fields now accept any whole number in their range.",
         "targetAbi": "12.0.0.0",
