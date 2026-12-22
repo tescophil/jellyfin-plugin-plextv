@@ -137,6 +137,8 @@ public class PlexClient
     /// GET a provider JSON document with the token, paced by <see cref="ThrottleAsync"/>. A 401 gets one retry with a
     /// fresh token, a 429 one retry after the wait Plex asks for (at most a minute).
     /// </summary>
+    internal static TimeSpan AnswerTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
     private async Task<(HttpStatusCode Status, string? Body)> GetAsync(string url, CancellationToken ct, string? forwardedFor = null)
     {
         var renewed = false;
@@ -154,7 +156,25 @@ public class PlexClient
             }
 
             var http = _httpFactory.CreateClient(NamedClient.Default);
-            using var resp = await http.SendAsync(req, ct).ConfigureAwait(false);
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            wait.CancelAfter(AnswerTimeout);
+            HttpResponseMessage answer;
+            try
+            {
+                answer = await http.SendAsync(req, wait.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                if (attempt >= 2)
+                {
+                    throw new HttpRequestException($"Plex didn't answer within {AnswerTimeout.TotalSeconds:0} seconds (3 tries)", ex);
+                }
+
+                _logger.LogWarning("Plex didn't answer within {Seconds} seconds; trying again", AnswerTimeout.TotalSeconds);
+                continue;
+            }
+
+            using var resp = answer;
             if (resp.StatusCode == HttpStatusCode.Unauthorized && !renewed)
             {
                 renewed = true;
