@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Services;
+using Jellyfin.Plugin.Shared.Cpu;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.LiveTv;
@@ -32,6 +34,7 @@ public class PlexController : ControllerBase
     private readonly ITaskManager _taskManager;
     private readonly ISessionManager _sessions;
     private readonly ILiveTvManager _liveTv;
+    private readonly IMediaSourceManager _sources;
     private readonly LiveTvRegistrar _registrar;
     private readonly Microsoft.Extensions.Hosting.IHostApplicationLifetime _lifetime;
     private readonly IHttpClientFactory _httpFactory;
@@ -47,6 +50,7 @@ public class PlexController : ControllerBase
         ITaskManager taskManager,
         ISessionManager sessions,
         ILiveTvManager liveTv,
+        IMediaSourceManager sources,
         LiveTvRegistrar registrar,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime lifetime,
         IHttpClientFactory httpFactory,
@@ -61,6 +65,7 @@ public class PlexController : ControllerBase
         _taskManager = taskManager;
         _sessions = sessions;
         _liveTv = liveTv;
+        _sources = sources;
         _registrar = registrar;
         _lifetime = lifetime;
         _httpFactory = httpFactory;
@@ -283,8 +288,9 @@ public class PlexController : ControllerBase
         // Also stop when Jellyfin shuts down: a live stream never ends by itself, and an open request would hold up
         // the shutdown until systemd gives up and kills the server.
         using var streamCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.ApplicationStopping);
-        using var running = ActiveStreams.Start(name, channel.RegionLabel(), channel.Key);
         var statsKey = channel.Key;
+        using var running = ActiveStreams.Start(name, channel.RegionLabel(), channel.Key, statsKey);
+        CpuUse.Opened(statsKey, BaseUrl() + Request.Path + Request.QueryString, $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}{Request.QueryString}");
         StreamStats.Opened(statsKey);
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
@@ -463,9 +469,12 @@ public class PlexController : ControllerBase
             })
             .ToList();
         var now = DateTime.UtcNow;
+        var cpu = CpuUse.Read();
+        var playback = CpuUse.Playback(cpu, _sources);
+        var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var streams = ActiveStreams.List().Select(s =>
         {
-            var (pid, cpu) = s.Ffmpeg();
+            var pid = s.FfmpegPid();
             return new
             {
                 s.Name,
@@ -473,7 +482,10 @@ public class PlexController : ControllerBase
                 s.Started,
                 Seconds = (long)(now - s.Started).TotalSeconds,
                 FfmpegPid = pid,
-                FfmpegCpu = cpu,
+                FeedCpu = cpu.Of(pid),
+
+                // Two streams of one channel can't be told apart here, so its playback counts once.
+                PlaybackCpu = counted.Add(s.Key) ? playback.GetValueOrDefault(s.Key) : 0,
                 Watchers = playing.Where(p => string.Equals(p.Channel, Listed(s.Name), StringComparison.OrdinalIgnoreCase))
                     .Select(p => p.Who).Distinct().ToList(),
                 Viewers = playing.Where(p => string.Equals(p.Channel, Listed(s.Name), StringComparison.OrdinalIgnoreCase))
@@ -486,9 +498,10 @@ public class PlexController : ControllerBase
         return Ok(new
         {
             Streams = streams,
-            FfmpegCpu = streams.Sum(s => s.FfmpegCpu ?? 0),
-            JellyfinCpu = ActiveStreams.JellyfinPercent(),
-            MachineCpu = ActiveStreams.MachinePercent(),
+            FfmpegCpu = streams.Sum(s => (s.FeedCpu ?? 0) + s.PlaybackCpu),
+            CpuReady = cpu.Ready,
+            JellyfinCpu = cpu.Jellyfin,
+            MachineCpu = cpu.Machine,
             Cores = Environment.ProcessorCount,
             RecordingsKnown = recordings != null,
             IdleLimitSeconds = (long)UnwatchedLimit.TotalSeconds,
