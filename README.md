@@ -58,12 +58,12 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
 - **Matching** is by cleaned-up name (case, accents, spaces, punctuation and endings such as HD, UK, FHD ignored; `&` reads
   as "and") or by guide id (tvg-id, call sign, Plex's channel slug). **Loose** matching also ignores filler words such
   as TV, Channel and The, and lets one name be the start of the other.
-- **Schedules** are compared too, when both copies have a guide. Channels with the same name are both kept if 20% or less
-  of the schedule is the same, and channels with similar names ("The Wicked Tuna Channel", "Wicked Tuna") count as
-  duplicates if 70% or more is. Regional and other-language versions, such as BBC One Wales, are never matched this way.
+- **Similar names** ("The Wicked Tuna Channel", "Wicked Tuna") count as duplicates only if 70% or more of their programme
+  schedules match. The same name is always a duplicate, because Plex and Pluto often run the same channel to different
+  timetables. Regional and other-language versions, such as BBC One Wales, are never matched this way.
 - **Always keep / always skip** lists override the check for single channels.
 - The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
-  plus channels that were kept because the other copy didn't work or its schedule differs.
+  plus channels that were kept because the other copy didn't work or only its name is similar.
 
 ## Screenshots
 
