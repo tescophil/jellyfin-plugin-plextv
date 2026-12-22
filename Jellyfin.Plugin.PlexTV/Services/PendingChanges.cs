@@ -30,6 +30,7 @@ public static class PendingChanges
         ["Duplicate check"] = cfg.DuplicateCheck ? "on" : "off",
         ["Duplicate priority"] = Norm(cfg.DuplicatePriority),
         ["Duplicate matching"] = Norm(cfg.DuplicateMatching),
+        ["Duplicate schedules"] = cfg.DuplicateCompareSchedules ? "compared" : "not compared",
         ["Always keep"] = Norm(cfg.DuplicateAlwaysKeep),
         ["Always skip"] = Norm(cfg.DuplicateAlwaysSkip),
         ["Manual group overrides"] = Norm(cfg.CategoryRules),

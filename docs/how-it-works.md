@@ -52,9 +52,11 @@ while keeping Jellyfin's feed alive. Because Jellyfin gets a plain TS stream, it
 
 - `new ChannelDedupe("Plex", config, paths, services, httpFactory, logger)` - the name is the plugin's entry in the
   priority list.
-- `FindSkipsAsync(channels, settings, ownTunerId, ct)` reads every other tuner's channels from Jellyfin
+- `FindSkipsAsync(channels, settings, ownTunerId, ownSchedule, ct)` reads every other tuner's channels from Jellyfin
   (`ITunerHost.GetChannels`, the cached lists from Jellyfin's last guide refresh), ranks each tuner by the priority
-  list, and returns which of the plugin's channels a higher-priority tuner has working, and why.
+  list, and returns which of the plugin's channels a higher-priority tuner has working, and why. `ownSchedule` gives one
+  channel's own programmes; the other copy's come from the XMLTV guides in Live TV. Programmes on at the same time are
+  compared by title and episode over about the next day (`ScheduleCompare`).
 - `Publish(channels, ownTunerId)` writes the plugin's channels and check results to
   `<jellyfin data>/livetv-dedupe/<name>.json`, which the other plugins read instead of probing the stream.
 

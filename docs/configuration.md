@@ -19,6 +19,7 @@ failing its check), Duplicate (left out by the duplicate check), Available (not 
 | Priority | `BBC`, `Pluto`, `Plex` | Highest first, matched against tuner names and addresses. `*` = every other tuner. |
 | Only leave a channel out when the other copy works | on | Off: a higher-priority copy always wins. |
 | Name matching | Strict | Loose also ignores TV/Channel/The and allows one name to start the other. |
+| Compare the programme schedules too | on | Same name, 20% or less of the schedule the same: both kept. Similar name, 70% or more the same: left out. No guide for one of them: the name decides. |
 | Always keep / Always leave out | empty | One channel name per line. |
 
 The list of skipped channels, with the reason for each, is at the top of the tab. Changes apply at the next

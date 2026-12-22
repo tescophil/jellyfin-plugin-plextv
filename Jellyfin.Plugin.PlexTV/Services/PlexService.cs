@@ -23,6 +23,7 @@ public class PlexService
     private readonly ChannelStore _store;
     private readonly HealthChecker _checker;
     private readonly ChannelDedupe _dedupe;
+    private readonly GuideCache _guide;
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<PlexService> _logger;
     private readonly SemaphoreSlim _run = new(1, 1);
@@ -31,6 +32,7 @@ public class PlexService
         PlexClient client,
         ChannelStore store,
         HealthChecker checker,
+        GuideCache guide,
         IServerConfigurationManager config,
         IApplicationPaths paths,
         IServiceProvider services,
@@ -40,6 +42,7 @@ public class PlexService
         _client = client;
         _store = store;
         _checker = checker;
+        _guide = guide;
         _logger = logger;
         _httpFactory = httpFactory;
         _dedupe = new ChannelDedupe(DedupeName, config, paths, services, httpFactory, logger);
@@ -194,6 +197,7 @@ public class PlexService
         Priority = cfg.DuplicatePriority,
         RequireWorkingCopy = cfg.DuplicateRequireWorking,
         LooseMatching = string.Equals(cfg.DuplicateMatching, "Loose", StringComparison.OrdinalIgnoreCase),
+        CompareSchedules = cfg.DuplicateCompareSchedules,
         AlwaysKeep = cfg.DuplicateAlwaysKeep,
         AlwaysSkip = cfg.DuplicateAlwaysSkip
     };
@@ -241,7 +245,13 @@ public class PlexService
 
         try
         {
-            var result = await _dedupe.FindSkipsAsync(ours, settings, cfg.RegisteredTunerId, ct).ConfigureAwait(false);
+            var byKey = included.ToDictionary(c => c.Key, StringComparer.Ordinal);
+            async Task<IReadOnlyList<DedupeProgramme>> ScheduleOf(DedupeChannel ch, CancellationToken token) =>
+                (await _guide.ForComparingAsync(byKey[ch.Key], cfg, token).ConfigureAwait(false)).Select(p => new DedupeProgramme
+                {
+                    Start = p.Start, Stop = p.Stop, Title = p.Title, SubTitle = p.SubTitle, Season = p.Season, Episode = p.Episode
+                }).ToList();
+            var result = await _dedupe.FindSkipsAsync(ours, settings, cfg.RegisteredTunerId, ScheduleOf, ct).ConfigureAwait(false);
             var skipped = result.Skipped.Select(s => new SkippedChannel
             {
                 Key = s.Key,
