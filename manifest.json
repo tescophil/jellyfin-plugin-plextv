@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.3.12",
+        "changelog": "- **Channels with the same name are always treated as duplicates again.** The last version kept both when their timetables differed, but Plex and Pluto often run the same channel to a different timetable, so many real duplicates came back.\n- **Similar names are now matched on what they show, not when.** Channels such as \"The Wicked Tuna Channel\" and \"Wicked Tuna\" count as duplicates when 70% or more of their programmes match, whatever time they are on. To keep a channel anyway, add it to the always-keep list.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.3/plex-tv_1.4.3.12.zip",
+        "checksum": "e5d949af1295f4a17b2c34938367be3f",
+        "timestamp": "2026-12-22T06:36:39Z"
+      },
+      {
+        "version": "1.4.3.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Channels with the same name are always treated as duplicates again.** The last version kept both when their timetables differed, but Plex and Pluto often run the same channel to a different timetable, so many real duplicates came back.\n- **Similar names are now matched on what they show, not when.** Channels such as \"The Wicked Tuna Channel\" and \"Wicked Tuna\" count as duplicates when 70% or more of their programmes match, whatever time they are on. To keep a channel anyway, add it to the always-keep list.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.3/plex-tv_1.4.3.11.zip",
+        "checksum": "a7294e20ff94e57996279b97664dadca",
+        "timestamp": "2026-12-22T06:36:39Z"
+      },
+      {
         "version": "1.4.2.12",
         "changelog": "- **Refresh Channels no longer stops without a word when Plex is slow to answer.** A request that got no answer was mistaken for a cancelled refresh, so the refresh ended and nothing was logged. The plugin now waits 30 seconds, tries up to 3 times, and if Plex still doesn't answer keeps the previous channel list and carries on. A refresh that does stop now says why in the Log tab and on the Channels tab.",
         "targetAbi": "12.0.0.0",
