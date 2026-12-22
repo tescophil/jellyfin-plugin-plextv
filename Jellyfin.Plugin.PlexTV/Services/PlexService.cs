@@ -119,7 +119,7 @@ public class PlexService
                     okRegions.Add(region.Code);
                     lineups.Add($"{region.Code}: {lineup} ({list.Count})");
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
                     _logger.LogWarning(ex, "Could not fetch the Plex channel list for region {Region}", region.Code);
                     Activity.Add(ActivityKind.Error, $"Could not fetch the Plex channel list for region {region.Code}: {ex.Message}");
@@ -182,6 +182,23 @@ public class PlexService
             }
 
             Activity.Add(ActivityKind.Refresh, $"Refresh finished: {run.Channels} channels, {run.Checked} checked, {run.Failed} failing, {_store.GetSkipped().Count} left out as duplicates");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _logger.LogInformation("Plex TV refresh cancelled before it finished");
+            Activity.Add(ActivityKind.Warning, "Refresh cancelled before it finished");
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Never stop without a word: say so in the plugin's log and on the Channels tab.
+            var step = string.IsNullOrEmpty(Phase) ? string.Empty : $" while {char.ToLowerInvariant(Phase[0])}{Phase[1..]}";
+            _logger.LogError(ex, "Plex TV refresh stopped{Step}", step);
+            Activity.Add(ActivityKind.Error, $"Refresh stopped{step}: {ex.Message}");
+            var last = _store.GetRunInfo().LastRun ?? new RunSummary();
+            last.Note = $"The last refresh stopped at {DateTime.Now:HH:mm}{step}: {ex.Message}";
+            _store.SetRun(last);
+            throw;
         }
         finally
         {
@@ -278,7 +295,7 @@ public class PlexService
                 Activity.Add(ActivityKind.Info, "Left out as a duplicate: " + s.Reason, s.Name);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // Keep the previous verdicts rather than suddenly adding every duplicate back.
             _logger.LogWarning(ex, "Duplicate check failed; keeping the previous result");
@@ -314,7 +331,7 @@ public class PlexService
                     }
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 _logger.LogDebug(ex, "Health check skipped for {Channel}", channel.Name);
             }
