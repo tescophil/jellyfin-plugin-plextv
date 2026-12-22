@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Models;
+using Jellyfin.Plugin.Shared.Guide;
 
 namespace Jellyfin.Plugin.PlexTV.Services;
 
@@ -91,8 +92,11 @@ public class PlaylistBuilder
         foreach (var v in visible)
         {
             var c = v.Channel;
-            foreach (var p in _guide.ProgrammesFor(c, cfg))
+            var programmes = _guide.ProgrammesFor(c, cfg);
+            var categories = ProgrammeKinds.Categorise(c.Name, v.Group, programmes.Select(Facts).ToList());
+            for (var i = 0; i < programmes.Count; i++)
             {
+                var p = programmes[i];
                 var prog = new XElement(
                     "programme",
                     new XAttribute("start", Stamp(p.Start)),
@@ -110,14 +114,9 @@ public class PlaylistBuilder
                     prog.Add(new XElement("desc", new XAttribute("lang", "en"), Clean(p.Description)));
                 }
 
-                if (!string.IsNullOrWhiteSpace(p.Category))
+                foreach (var category in categories[i])
                 {
-                    prog.Add(new XElement("category", new XAttribute("lang", "en"), Clean(p.Category)));
-                }
-
-                if (p.IsMovie)
-                {
-                    prog.Add(new XElement("category", new XAttribute("lang", "en"), "Movie"));
+                    prog.Add(new XElement("category", new XAttribute("lang", "en"), Clean(category)));
                 }
 
                 if (p.Year is > 1800)
@@ -164,6 +163,13 @@ public class PlaylistBuilder
         }
 
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + tv.ToString();
+    }
+
+    private static ProgrammeFacts Facts(PlexProgramme p)
+    {
+        // Guides saved by an earlier version only have the first genre.
+        var genres = p.Genres.Count > 0 ? p.Genres : string.IsNullOrWhiteSpace(p.Category) ? new List<string>() : new List<string> { p.Category };
+        return new ProgrammeFacts(p.Title, genres, (p.Stop - p.Start).TotalMinutes, p.IsMovie, !p.IsMovie && (p.Episode.HasValue || !string.IsNullOrWhiteSpace(p.SubTitle)), p.Year);
     }
 
     private static string Stamp(DateTimeOffset t) =>

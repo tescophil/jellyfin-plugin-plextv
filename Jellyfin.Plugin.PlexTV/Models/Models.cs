@@ -15,9 +15,12 @@ public class PlexProgramme
     public int? Year { get; set; }
     public string? Icon { get; set; }
     public string? Category { get; set; }
+
+    /// <summary>All of Plex's genres for it; <see cref="Category"/> is the first.</summary>
+    public List<string> Genres { get; set; } = new();
     public string? Rating { get; set; }
 
-    /// <summary>True for "movie" items.</summary>
+    /// <summary>True for items Plex calls "movie": films, but also one-offs that aren't, such as matches.</summary>
     public bool IsMovie { get; set; }
 
     /// <summary>A made-up entry for a channel Plex has no guide for.</summary>

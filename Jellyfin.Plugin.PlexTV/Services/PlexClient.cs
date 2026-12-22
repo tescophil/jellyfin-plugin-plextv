@@ -397,10 +397,10 @@ public class PlexClient
             var title = Str(it, "title") ?? "Untitled";
             var show = Str(it, "grandparentTitle");
             var episode = type == "episode" && !string.IsNullOrEmpty(show);
-            string? category = null;
+            var tags = new List<string>();
             if (it.TryGetProperty("Genre", out var genres) && genres.ValueKind == JsonValueKind.Array)
             {
-                category = genres.EnumerateArray().Select(g => Str(g, "tag")).FirstOrDefault(t => !string.IsNullOrEmpty(t));
+                tags = genres.EnumerateArray().Select(g => Str(g, "tag")).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!).ToList();
             }
 
             foreach (var m in media.EnumerateArray())
@@ -424,7 +424,8 @@ public class PlexClient
                     Year = IntOf(it, "year"),
                     IsMovie = type == "movie",
                     Icon = Str(it, "thumb") ?? Str(it, "grandparentThumb"),
-                    Category = category,
+                    Category = tags.FirstOrDefault(),
+                    Genres = tags,
                     Rating = Str(it, "contentRating")
                 });
             }

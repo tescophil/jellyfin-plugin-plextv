@@ -33,6 +33,11 @@ Results are kept in `<jellyfin data>/plextv/guide.json`. The XMLTV the plugin se
 and fills days without a Plex guide, and gaps of an hour or more, with placeholder entries. Then Jellyfin's
 Refresh Guide is started if anything changed.
 
+Jellyfin fills its Movies, Sports, News and For Kids sections by looking for words among a programme's categories. Plex
+calls every one-off a "movie", matches included, so `Shared/ProgrammeKinds.cs` works out the section from the channel's
+name and group and the programme's genres, length and episode details. The plugin sets its guide entry in Live TV to look
+for just the words it writes, because Jellyfin's defaults count "documentary" as news. Lists you have changed are left alone.
+
 Programme pictures point at `/PlexTV/image?u=<picture>&s=<signature>` rather than at the picture's host. The plugin
 fetches the picture and sends it with an image type, because some partner hosts send pictures as
 `binary/octet-stream`, which Jellyfin refuses. Addresses that Plex escaped twice (`%2520` for a space) are fixed first.
