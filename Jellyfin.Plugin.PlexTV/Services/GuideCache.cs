@@ -337,7 +337,7 @@ public class GuideCache
     private static PlexProgramme Copy(PlexProgramme p) => new()
     {
         Start = p.Start, Stop = p.Stop, Title = p.Title, SubTitle = p.SubTitle, Description = p.Description,
-        Season = p.Season, Episode = p.Episode, Year = p.Year, Icon = p.Icon, Category = p.Category,
+        Season = p.Season, Episode = p.Episode, Year = p.Year, Icon = p.Icon, Category = p.Category, Genres = p.Genres,
         Rating = p.Rating, IsMovie = p.IsMovie, Placeholder = p.Placeholder
     };
 
