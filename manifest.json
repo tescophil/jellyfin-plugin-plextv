@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.1.12",
+        "changelog": "- **The settings page no longer shares its tab with the Pluto TV plugin.** Both plugins remembered the selected tab, and whether **Show advanced** was on, under the same names in the browser, so changing one changed the other. Each now keeps its own.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.1/plex-tv_1.4.1.12.zip",
+        "checksum": "8fb3434794b31d7375c94066ddc0cfaf",
+        "timestamp": "2026-12-22T05:52:26Z"
+      },
+      {
+        "version": "1.4.1.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **The settings page no longer shares its tab with the Pluto TV plugin.** Both plugins remembered the selected tab, and whether **Show advanced** was on, under the same names in the browser, so changing one changed the other. Each now keeps its own.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.1/plex-tv_1.4.1.11.zip",
+        "checksum": "2653bc5f0b50282a43434f4a88cb5584",
+        "timestamp": "2026-12-22T05:52:26Z"
+      },
+      {
         "version": "1.4.0.12",
         "changelog": "- **The duplicate check now compares programme schedules as well as names**, in all three plugins (BBC, Pluto TV and Plex TV), so it works the same whichever order you put them in. Channels with the same name are both kept when 20% or less of their schedule matches. Channels with similar names, such as \"The Wicked Tuna Channel\" and \"Wicked Tuna\", count as duplicates when 70% or more matches. If either channel has no guide, the name decides as before. Regional and other-language versions, such as BBC One Wales, are never matched on schedule.\n- The Duplicates tab shows how much of the schedule matched for each channel left out or kept. **Compare the programme schedules too** turns the comparison off.",
         "targetAbi": "12.0.0.0",
