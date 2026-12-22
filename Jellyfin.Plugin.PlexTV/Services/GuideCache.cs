@@ -219,6 +219,45 @@ public class GuideCache
     }
 
     /// <summary>
+    /// Plex's own programmes (no placeholders) for a channel today and tomorrow (UTC), for the duplicate check. A channel
+    /// left out as a duplicate isn't in the normal guide update, so days that are missing or old are fetched here.
+    /// </summary>
+    public async Task<List<PlexProgramme>> ForComparingAsync(PlexChannel channel, PluginConfiguration cfg, CancellationToken ct)
+    {
+        EnsureLoaded();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var all = new List<PlexProgramme>();
+        foreach (var day in new[] { today, today.AddDays(1) })
+        {
+            var id = Id(channel.GridKey, day);
+            Day? have;
+            lock (_lock)
+            {
+                _days.TryGetValue(id, out have);
+            }
+
+            if (have == null || DateTimeOffset.UtcNow - have.Fetched > RefetchAfter)
+            {
+                var (status, programmes, error) = await _client.FetchGridAsync(channel.GridKey, day, ct).ConfigureAwait(false);
+                if (status == PlexClient.GridStatus.Ok || (status == PlexClient.GridStatus.NotFound && have == null))
+                {
+                    have = new Day { Fetched = DateTimeOffset.UtcNow, Status = status == PlexClient.GridStatus.Ok ? "ok" : "notfound", Error = error, Programmes = programmes };
+                    lock (_lock)
+                    {
+                        _days[id] = have;
+                    }
+                }
+
+                await Task.Delay(Math.Clamp(cfg.GuideRequestDelayMs, 0, 10000), ct).ConfigureAwait(false);
+            }
+
+            all.AddRange(have?.Programmes ?? new List<PlexProgramme>());
+        }
+
+        return all.Where(p => !p.Placeholder).GroupBy(p => p.Start).Select(g => g.First()).OrderBy(p => p.Start).ToList();
+    }
+
+    /// <summary>
     /// The programmes for a channel from the start of today (UTC) to the end of the set hours, sorted with overlaps
     /// trimmed. Days with no guide from Plex are filled with placeholder entries named after the channel.
     /// </summary>
