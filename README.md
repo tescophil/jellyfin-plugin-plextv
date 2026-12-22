@@ -55,7 +55,7 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
 - **"Working"** comes from the other plugin's own stream checks when it shares them (each plugin using the shared
   file writes its results to `<jellyfin data>/livetv-dedupe/`), and otherwise from a quick probe of the other copy's
   stream. You can turn the working check off, so a higher-priority copy always wins.
-- **Matching** is by cleaned-up name (case, accents, punctuation and endings such as HD, UK, FHD ignored; `&` reads
+- **Matching** is by cleaned-up name (case, accents, spaces, punctuation and endings such as HD, UK, FHD ignored; `&` reads
   as "and") or by guide id (tvg-id, call sign, Plex's channel slug). **Loose** matching also ignores filler words such
   as TV, Channel and The, and lets one name be the start of the other.
 - **Always keep / always skip** lists override the check for single channels.

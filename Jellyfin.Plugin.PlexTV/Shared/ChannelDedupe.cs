@@ -15,7 +15,7 @@
 //   per plugin in Jellyfin's data folder, under livetv-dedupe/). For a source that publishes nothing (an older plugin
 //   version, an aerial tuner, a plain M3U), the copy's stream is probed directly: its HLS playlist or MPEG-TS stream
 //   has to deliver real media.
-// - Channels match by cleaned-up name (case, punctuation and suffixes such as HD/UK ignored; "loose" matching also
+// - Channels match by cleaned-up name (case, spaces, punctuation and suffixes such as HD/UK ignored; "loose" matching also
 //   ignores filler words such as "TV" and "Channel") or by guide id (tvg-id / call sign).
 // - Always-keep and always-skip lists override the check for single channels.
 
@@ -297,6 +297,9 @@ public sealed class ChannelDedupe
         var higher = copies.Where(c => c.Rank < selfRank).ToList();
         var byName = higher.GroupBy(c => Clean(c.Name, settings.LooseMatching)).Where(g => g.Key.Length > 0)
             .ToDictionary(g => g.Key, g => g.ToList());
+        // The same names without spaces, so "Haunt TV" finds "HauntTV". Every word still has to be there.
+        var byCompactName = byName.GroupBy(kv => Compact(kv.Key))
+            .ToDictionary(g => g.Key, g => g.SelectMany(kv => kv.Value).ToList());
         var byGuide = higher.SelectMany(c => c.GuideIds.Select(id => (Id: CleanId(id), Copy: c)))
             .Where(x => x.Id.Length >= 3)
             .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Select(x => x.Copy).Distinct().ToList());
@@ -306,12 +309,12 @@ public sealed class ChannelDedupe
         {
             ct.ThrowIfCancellationRequested();
             var clean = Clean(ch.Name, settings.LooseMatching);
-            if (keep.Contains(clean) || keep.Contains(ch.Key.ToLowerInvariant()))
+            if (keep.Contains(Compact(clean)) || keep.Contains(ch.Key.ToLowerInvariant()))
             {
                 continue;
             }
 
-            if (skip.Contains(clean) || skip.Contains(ch.Key.ToLowerInvariant()))
+            if (skip.Contains(Compact(clean)) || skip.Contains(ch.Key.ToLowerInvariant()))
             {
                 result.Skipped.Add(new DedupeSkip
                 {
@@ -321,7 +324,7 @@ public sealed class ChannelDedupe
             }
 
             var matches = new List<(Copy Copy, string By)>();
-            foreach (var c in byName.TryGetValue(clean, out var named) ? named : new List<Copy>())
+            foreach (var c in byCompactName.TryGetValue(Compact(clean), out var named) ? named : new List<Copy>())
             {
                 matches.Add((c, "name"));
             }
@@ -542,6 +545,9 @@ public sealed class ChannelDedupe
         return string.Join(' ', words);
     }
 
+    /// <summary>A cleaned name without its spaces, for comparing whole names.</summary>
+    public static string Compact(string cleanName) => cleanName.Replace(" ", string.Empty, StringComparison.Ordinal);
+
     /// <summary>A guide id cleaned for comparing: lower case, letters and digits only, a trailing ".uk"-style country part dropped.</summary>
     public static string CleanId(string? id)
     {
@@ -561,7 +567,7 @@ public sealed class ChannelDedupe
         var set = new HashSet<string>(StringComparer.Ordinal);
         foreach (var line in (text ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            set.Add(Clean(line, loose));
+            set.Add(Compact(Clean(line, loose)));
             set.Add(line.ToLowerInvariant());
         }
 
