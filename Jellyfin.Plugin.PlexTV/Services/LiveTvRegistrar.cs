@@ -19,7 +19,7 @@ namespace Jellyfin.Plugin.PlexTV.Services;
 public class LiveTvRegistrar
 {
     public const string TunerName = "Plex TV (plugin)";
-    private const string PlaylistPath = "/PlexTV/playlist.m3u";
+    public const string PlaylistPath = "/PlexTV/playlist.m3u";
     private const string GuidePath = "/PlexTV/guide.xml";
 
     private readonly IServerConfigurationManager _serverConfig;
