@@ -78,7 +78,8 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
 ## Programme pictures
 
 **Programme pictures in the guide** (on the Guide tab) is **off** by default. With it off, every programme shows its
-channel's logo instead, on a 16:9 card with an even margin, so the guide still looks tidy.
+channel's logo instead, on a 16:9 card with an even margin, so the guide still looks tidy. On Jellyfin 12, films
+also get a tall version of the card, so the logo fits the poster-shaped cards in the Movies list.
 
 Turning it on gives each programme its own picture, but it costs a lot of time and disk space:
 
