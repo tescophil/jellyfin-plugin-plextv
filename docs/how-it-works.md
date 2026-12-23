@@ -62,8 +62,13 @@ while keeping Jellyfin's feed alive. Because Jellyfin gets a plain TS stream, it
   list, and returns which of the plugin's channels a higher-priority tuner has working, and why. `ownSchedule` gives one
   channel's own programmes; the other copy's come from the XMLTV guides in Live TV. Programmes are compared by title
   and episode over about a day, whatever time they are on (`ScheduleCompare`).
-- `Publish(channels, ownTunerId)` writes the plugin's channels and check results to
-  `<jellyfin data>/livetv-dedupe/<name>.json`, which the other plugins read instead of probing the stream.
+- `Publish(channels, ownTunerId, settings)` writes the plugin's channels, check results and priority list to
+  `<jellyfin data>/livetv-dedupe/<name>.json`. It includes the channels left out as duplicates (marked with `Mark`). The
+  other plugins read this file instead of Jellyfin's list for that tuner, which only has what was left after the last
+  check, so the result doesn't depend on which plugin refreshes first.
+- `PublishSettings(settings)` updates the priority in that file as soon as the settings are saved.
+
+The check runs at each channel refresh and again when Jellyfin reads the playlist.
 
 To add it to another plugin: copy the file, construct it with that plugin's name (`BBC`, `Pluto`), call `Publish`
 after the plugin's stream checks and `FindSkipsAsync` before building its playlist, and leave the returned channels

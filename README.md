@@ -52,6 +52,8 @@ written so the same file can be dropped into the BBC and Pluto TV plugins.
 - **The rule.** A plugin only leaves a channel out when a **higher-priority** source has a **working** copy of it.
   So with the default list the BBC plugin keeps everything, Pluto leaves out what BBC has working, and Plex leaves out
   what BBC or Pluto has working. If the higher copy stops working, the lower one is kept at the next refresh.
+- **Use the same order in every plugin.** After a change, save it in each plugin and refresh the channels. If two plugins
+  each put the other one higher, neither leaves channels out for the other, and the Duplicates tab says so.
 - **"Working"** comes from the other plugin's own stream checks when it shares them (each plugin using the shared
   file writes its results to `<jellyfin data>/livetv-dedupe/`), and otherwise from a quick probe of the other copy's
   stream. You can turn the working check off, so a higher-priority copy always wins.
