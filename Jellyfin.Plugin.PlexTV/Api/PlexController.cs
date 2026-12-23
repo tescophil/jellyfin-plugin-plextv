@@ -99,6 +99,7 @@ public class PlexController : ControllerBase
         }
 
         await _service.EnsureChannelsAsync(ct).ConfigureAwait(false);
+        await _service.RecheckDuplicatesAsync(ct).ConfigureAwait(false);
         return Content(_builder.BuildM3u(BaseUrl(), Cfg), "audio/x-mpegurl", Encoding.UTF8);
     }
 
