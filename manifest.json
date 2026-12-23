@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.10.12",
+        "changelog": "- **Changing the duplicate priority no longer lists channels twice.** The check compared channels with the ones Jellyfin showed for the other plugin, and that list lacked the channels the other plugin had left out under the old order. So after a swap of Plex and Pluto both plugins listed them. The plugins now share every channel they have, also those left out, and each one checks again whenever Jellyfin reads its channel list.\n- If the plugins' priority lists disagree, so that each puts the other one higher, neither leaves channels out for the other and the Duplicates tab says so. Update the BBC TV, Plex TV and Pluto TV plugins together: the fix needs the new version of each.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.10/plex-tv_1.4.10.12.zip",
+        "checksum": "5f13491de0224625704e421625caad97",
+        "timestamp": "2026-12-23T17:28:20Z"
+      },
+      {
+        "version": "1.4.10.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Changing the duplicate priority no longer lists channels twice.** The check compared channels with the ones Jellyfin showed for the other plugin, and that list lacked the channels the other plugin had left out under the old order. So after a swap of Plex and Pluto both plugins listed them. The plugins now share every channel they have, also those left out, and each one checks again whenever Jellyfin reads its channel list.\n- If the plugins' priority lists disagree, so that each puts the other one higher, neither leaves channels out for the other and the Duplicates tab says so. Update the BBC TV, Plex TV and Pluto TV plugins together: the fix needs the new version of each.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.10/plex-tv_1.4.10.11.zip",
+        "checksum": "4974b3c75c6a8870b872ed4442ad2f5b",
+        "timestamp": "2026-12-23T17:28:20Z"
+      },
+      {
         "version": "1.4.9.12",
         "changelog": "- **Talk shows no longer count as news.** Sources file shows such as Dr. Phil under the genre \"News & Information\", which put them in Jellyfin's News section. That genre now only counts as news on a news channel. Nor does anything count as news in a daytime, talk show, game show or reality group.",
         "targetAbi": "12.0.0.0",
