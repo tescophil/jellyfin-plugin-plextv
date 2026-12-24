@@ -391,7 +391,7 @@ public class PlexService
                 }
 
                 var trace = new StringBuilder();
-                var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, subtitles.GetOrAdd(channel.Key, _ => new SubtitleScan()), ct).ConfigureAwait(false);
+                var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, subtitles.GetOrAdd(channel.Key, k => NewScan(k)), ct).ConfigureAwait(false);
                 var clean = error == null ? null : PlexClient.Sanitize(error);
                 results[channel.Key] = (ok, clean);
                 if (!ok && clean != null)
@@ -415,13 +415,18 @@ public class PlexService
             }
         })).ConfigureAwait(false);
 
-        // Which channels have subtitles, from the same playlists and segments.
+        // Which channels have subtitles, from the same playlists and segments and a look into the WebVTT tracks.
         _subtitles.Update(subtitles, DateTime.UtcNow);
         Activity.Add(ActivityKind.Refresh, _subtitles.Summary(channels.Select(c => c.Key)));
         foreach (var example in channels.Where(c => subtitles.TryGetValue(c.Key, out var s) && s.Example != null)
                      .Select(c => (c.Name, Scan: subtitles[c.Key])).DistinctBy(e => string.Join(",", e.Scan.Tracks.Select(t => t.Format).Distinct())).Take(4))
         {
             Activity.Add(ActivityKind.Info, "Subtitle track as listed: " + example.Scan.Example, example.Name);
+        }
+
+        foreach (var (channel, message) in SubtitleScan.TextReport(channels.Where(c => subtitles.ContainsKey(c.Key)).Select(c => (c.Name, subtitles[c.Key]))))
+        {
+            Activity.Add(channel == null ? ActivityKind.Refresh : ActivityKind.Info, message, channel);
         }
 
         // Network errors, timeouts or 401/403/429 on most channels point at our connection or token, not the channels.
@@ -492,6 +497,10 @@ public class PlexService
             Activity.Add(ActivityKind.Warning, run.Note);
         }
     }
+
+    /// <summary>A scan for one channel's check. It looks for words in a WebVTT track unless some were seen lately.</summary>
+    private SubtitleScan NewScan(string key) =>
+        new() { ReadText = _subtitles.NeedsText(key, DateTime.UtcNow), BeforeRequest = c => _client.WaitToCheckAsync(1, c) };
 
     /// <summary>"Empty playlist"-type answers and timeouts get one more try a couple of seconds later.</summary>
     private async Task<(bool Ok, string? Error)> CheckWithRetryAsync(
