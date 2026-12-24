@@ -57,18 +57,6 @@ public class PlexService
     /// <summary>The part of the scheduled task, in percent, that this refresh takes. The guide download is the rest.</summary>
     public const double ShareOfTask = 70;
 
-    /// <summary>
-    /// True from the start of the scheduled task to its end. The task goes on for a while after the refresh itself, as
-    /// Plex's guide takes one request per channel per day.
-    /// </summary>
-    public bool TaskRunning { get; set; }
-
-    /// <summary>What the scheduled task is doing and how far it is, the same figure as on Jellyfin's dashboard; null when it isn't running.</summary>
-    public (string Phase, double Progress)? TaskProgress() =>
-        IsRunning ? (Phase, Progress * ShareOfTask / 100)
-        : TaskRunning || _guide.IsRunning ? ("Downloading the TV guide", ShareOfTask + (_guide.Progress * (100 - ShareOfTask) / 100))
-        : null;
-
     /// <summary>Short description of the current step.</summary>
     public string Phase { get; private set; } = string.Empty;
 
