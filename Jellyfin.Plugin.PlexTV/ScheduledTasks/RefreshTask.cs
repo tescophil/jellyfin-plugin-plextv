@@ -28,7 +28,10 @@ public class RefreshTask : IScheduledTask
 
     public string Name => "Refresh Plex TV channels and check streams";
 
-    public string Key => "PlexTvRefresh";
+    /// <summary>The task's key.</summary>
+    public const string TaskKey = "PlexTvRefresh";
+
+    public string Key => TaskKey;
 
     public string Description =>
         "Fetches the Plex TV channel list, checks that each channel is really streaming video, leaves out channels another tuner already has, then updates the guide.";
@@ -37,19 +40,6 @@ public class RefreshTask : IScheduledTask
 
     public async Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
-        _service.TaskRunning = true;
-        try
-        {
-            await RunAsync(progress, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _service.TaskRunning = false;
-        }
-    }
-
-    private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
-    {
         _registrar.Ensure();
         await _service.RefreshAsync(true, new Scaled(progress, 0, PlexService.ShareOfTask / 100), cancellationToken).ConfigureAwait(false);
         _registrar.Ensure();
@@ -57,6 +47,13 @@ public class RefreshTask : IScheduledTask
         // Plex's guide is one request per channel per day, so it is cached: only days that are missing or older than
         // 12 hours are fetched, for the channels sent to Jellyfin.
         var fetched = await _guide.UpdateAsync(new Scaled(progress, PlexService.ShareOfTask, 1 - (PlexService.ShareOfTask / 100)), cancellationToken).ConfigureAwait(false);
+
+        // The refresh is only finished now, guide included.
+        if (_store.GetRunInfo().LastRun is { } run)
+        {
+            run.Finished = DateTimeOffset.UtcNow;
+            _store.SetRun(run);
+        }
 
         // Reload Jellyfin's guide when there is something new for it: guide days, or a different set of channels.
         var cfg = Plugin.Instance!.Configuration;

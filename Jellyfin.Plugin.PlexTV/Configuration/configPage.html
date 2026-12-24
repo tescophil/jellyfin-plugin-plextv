@@ -1120,7 +1120,7 @@
             function renderStatus(status) {
                 var run = status.LastRun;
                 var parts = [];
-                if (status.LastRefresh) { parts.push('Last refresh: ' + new Date(status.LastRefresh).toLocaleString()); }
+                if (status.LastRefresh) { parts.push((status.Task ? 'Refreshing now. The one before finished ' : 'Last refresh finished ') + new Date(status.LastRefresh).toLocaleString()); }
                 if (run) {
                     parts.push(run.Channels + ' channels, ' + run.Checked + ' checked, ' + run.Failed + ' failing');
                     if (run.Note) { parts.push(run.Note); }
@@ -1212,6 +1212,8 @@
             function pct(v) { return v == null ? '?' : (v < 10 ? v.toFixed(1) : Math.round(v)) + '%'; }
             function renderStreams(r) {
                 r = r || {};
+                // A refresh can also start by itself (3am, a restart) or from the dashboard: show it here too.
+                if (r.Refreshing && !poll) { refreshStatus(); }
                 var list = r.Streams || [];
                 var n = list.length;
                 el('streamChip').className = 'ptv-chip' + (n ? ' live' : '');

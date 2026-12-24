@@ -3,6 +3,7 @@ using System.Text;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Services;
 using Jellyfin.Plugin.Shared.Cpu;
+using Jellyfin.Plugin.Shared.Tasks;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
@@ -499,6 +500,7 @@ public class PlexController : ControllerBase
         return Ok(new
         {
             Streams = streams,
+            Refreshing = CurrentRefresh() != null,
             FfmpegCpu = streams.Sum(s => (s.FeedCpu ?? 0) + s.PlaybackCpu),
             CpuReady = cpu.Ready,
             JellyfinCpu = cpu.Jellyfin,
@@ -577,7 +579,7 @@ public class PlexController : ControllerBase
     {
         var cfg = Cfg;
         var health = _store.GetHealth();
-        var (lastRefresh, lastRun) = _store.GetRunInfo();
+        var (_, lastRun) = _store.GetRunInfo();
         var published = _store.GetVisible(cfg);
         var skipped = cfg.DuplicateCheck ? _store.GetSkipped() : new Dictionary<string, Models.SkippedChannel>();
         var noGuide = _guide.NoGuideToday();
@@ -637,8 +639,8 @@ public class PlexController : ControllerBase
             Running = _service.IsRunning,
             InLiveTv = _registrar.IsRegistered(),
             IconVersion = IconGenerator.Version,
-            Task = _service.TaskProgress() is { } task ? new { task.Phase, task.Progress } : null,
-            LastRefresh = lastRefresh,
+            Task = CurrentRefresh(),
+            LastRefresh = lastRun?.Finished,
             LastRun = lastRun,
             cfg.ShowChannelNumbers,
             PendingChanges = cfg.PendingChannelChanges ?? Array.Empty<string>(),
@@ -731,11 +733,16 @@ public class PlexController : ControllerBase
         return Ok(new { Number = now.TryGetValue(channel.Key, out var n) ? n : null });
     }
 
+    /// <summary>The refresh that is running, as Jellyfin's dashboard shows it, or null. A first use without channels also fetches them outside the task.</summary>
+    private RefreshStatus? CurrentRefresh() =>
+        RefreshStatus.Of(_taskManager, ScheduledTasks.RefreshTask.TaskKey, _service.IsRunning ? _service.Phase : _guide.IsRunning ? "Downloading the TV guide" : null)
+        ?? (_service.IsRunning ? new RefreshStatus(_service.Phase, _service.Progress) : null);
+
     [HttpPost("Refresh")]
     [Authorize(Policy = "RequiresElevation")]
     public IActionResult Refresh()
     {
-        if (_service.TaskProgress() != null)
+        if (CurrentRefresh() != null)
         {
             return Ok(new { Started = false, Message = "A refresh is already running." });
         }
