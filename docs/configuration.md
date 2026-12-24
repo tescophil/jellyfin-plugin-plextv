@@ -43,7 +43,7 @@ filters for groups and channel names.
 | Setting | Default | |
 | --- | --- | --- |
 | Hours of guide | 28 | From now. Plex sends its guide by UTC day: one request per channel for each day the hours touch. |
-| Most requests a minute to Plex | 240 | Shared by guide requests and stream checks. Plex refuses more than about 500. |
+| Most requests a minute to Plex | 240 | Shared by guide requests and stream checks. Plex refuses more than about 500. While someone is watching, stream checks use at most 90. |
 | Extra pause after each guide request | 250 ms | |
 | Placeholder length | 60 minutes | For channels without a Plex guide. |
 | Programme pictures | on | Off makes Jellyfin's Refresh Guide much quicker on small servers. |

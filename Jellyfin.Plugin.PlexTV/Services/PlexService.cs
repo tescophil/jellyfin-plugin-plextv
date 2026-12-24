@@ -378,12 +378,18 @@ public class PlexService
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
         var total = channels.Count;
+        var slower = 0;
 
         await Task.WhenAll(channels.Select(async channel =>
         {
             await gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
+                if (ActiveStreams.List().Count > 0 && Interlocked.Exchange(ref slower, 1) == 0)
+                {
+                    Activity.Add(ActivityKind.Refresh, "Someone is watching, so the stream checks go slower");
+                }
+
                 var trace = new StringBuilder();
                 var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, subtitles.GetOrAdd(channel.Key, _ => new SubtitleScan()), ct).ConfigureAwait(false);
                 var clean = error == null ? null : PlexClient.Sanitize(error);
@@ -418,8 +424,24 @@ public class PlexService
             Activity.Add(ActivityKind.Info, "Subtitle track as listed: " + example.Scan.Example, example.Name);
         }
 
-        run.Checked = results.Count;
-        run.TopErrors = results.Values
+        // Network errors, timeouts or 401/403/429 on most channels point at our connection or token, not the channels.
+        var all = results.ToDictionary(k => k.Key, v => v.Value);
+        var systemic = all.Values.Count(v => !v.Ok && v.Error != null && IsSystemic(v.Error));
+        var unreliable = all.Count >= 10 && systemic > all.Count * 0.5;
+        if (!unreliable)
+        {
+            // Being asked to slow down says nothing about the channel: keep what the last check found.
+            var refused = all.Where(kv => kv.Value.Error?.StartsWith("HTTP 429", StringComparison.Ordinal) == true).Select(kv => kv.Key).ToList();
+            refused.ForEach(key => all.Remove(key));
+            if (refused.Count > 0)
+            {
+                Activity.Add(ActivityKind.Refresh, $"{refused.Count} channel{(refused.Count == 1 ? string.Empty : "s")} not checked this time (too many requests); the last result stays: "
+                    + string.Join(", ", channels.Where(c => refused.Contains(c.Key)).Select(c => c.Name).Take(20)));
+            }
+        }
+
+        run.Checked = all.Count;
+        run.TopErrors = all.Values
             .Where(v => !v.Ok && v.Error != null)
             .GroupBy(v => v.Error!)
             .OrderByDescending(g => g.Count())
@@ -432,13 +454,9 @@ public class PlexService
             .Select(PlexClient.Sanitize)
             .ToList();
 
-        // Network errors, timeouts or 401/403/429 on most channels point at our connection or token, not the channels.
-        var all = results.ToDictionary(k => k.Key, v => v.Value);
-        var systemic = all.Values.Count(v => !v.Ok && v.Error != null && IsSystemic(v.Error));
         var deepFailed = all.Values.Count(v => !v.Ok && v.Error != null && v.Error.StartsWith("no decodable video", StringComparison.Ordinal));
         var reachedDeep = deepFailed + all.Values.Count(v => v.Ok);
 
-        var unreliable = all.Count >= 10 && systemic > all.Count * 0.5;
         if (!unreliable && cfg.DeepCheckWithFfmpeg && deepFailed >= 10 && deepFailed > reachedDeep * 0.8)
         {
             foreach (var key in all.Where(kv => !kv.Value.Ok && kv.Value.Error != null
@@ -481,14 +499,16 @@ public class PlexService
     {
         try
         {
-            // A check reads two playlists from Plex (master and media); pace them with the guide requests.
-            await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
+            // A check reads two playlists and often a key; ffmpeg then reads the playlist and key again, twice at most.
+            var requests = cfg.DeepCheckWithFfmpeg ? 6 : 3;
+            await _client.WaitToCheckAsync(requests, ct).ConfigureAwait(false);
             var url = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
             var result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             if (!result.Ok && result.Error != null && IsRetryable(result.Error))
             {
-                await Task.Delay(TimeSpan.FromSeconds(result.Error.StartsWith("HTTP 429", StringComparison.Ordinal) ? 30 : 2), ct).ConfigureAwait(false);
-                await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                // After a 429 this waits until the pause is over.
+                await _client.WaitToCheckAsync(requests, ct).ConfigureAwait(false);
                 trace.AppendLine("--- first attempt: " + result.Error + " -> retrying ---");
                 url = await _client.GetStreamUrlAsync(channel, result.Error.StartsWith("HTTP 401", StringComparison.Ordinal), ct).ConfigureAwait(false);
                 result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);

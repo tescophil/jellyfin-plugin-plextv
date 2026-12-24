@@ -36,10 +36,8 @@ public class PlexClient
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<PlexClient> _logger;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
-    private readonly SemaphoreSlim _rateLock = new(1, 1);
     private string? _token;
     private DateTimeOffset _tokenExpires;
-    private DateTime _nextSlot = DateTime.MinValue;
 
     public PlexClient(IHttpClientFactory httpFactory, ILogger<PlexClient> logger)
     {
@@ -52,31 +50,27 @@ public class PlexClient
 
     // ---------------------------------------------------------------- pacing
 
-    /// <summary>
-    /// Plex's provider allows about 500 requests a minute from one address and answers 429 beyond that, so every
-    /// request the plugin makes to it in bulk (guide days, stream checks) waits for its turn here.
-    /// </summary>
-    public async Task ThrottleAsync(int requests, CancellationToken ct)
-    {
-        var perMinute = Math.Clamp(Cfg.ProviderRequestsPerMinute, 10, 480);
-        var interval = TimeSpan.FromMinutes(1.0 / perMinute);
-        TimeSpan wait;
-        await _rateLock.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            var now = DateTime.UtcNow;
-            var start = _nextSlot > now ? _nextSlot : now;
-            wait = start - now;
-            _nextSlot = start + (interval * Math.Max(1, requests));
-        }
-        finally
-        {
-            _rateLock.Release();
-        }
+    /// <summary>Most requests a minute for stream checks while a stream is running.</summary>
+    private const int ChecksWhileWatching = 90;
 
-        if (wait > TimeSpan.Zero)
+    /// <summary>
+    /// Plex's provider allows about 500 requests a minute from one address, streams included, and answers 429 beyond
+    /// that, so every request the plugin makes to it in bulk (guide days, stream checks) waits for its turn here.
+    /// </summary>
+    private static readonly RequestPacer Pacer = new(
+        () => Math.Clamp(Cfg.ProviderRequestsPerMinute, 10, 480), () => ActiveStreams.List().Count > 0, ChecksWhileWatching);
+
+    /// <summary>Waits for a stream check's turn.</summary>
+    /// <param name="requests">How many requests the check makes.</param>
+    /// <param name="ct">Stops the wait.</param>
+    public Task WaitToCheckAsync(int requests, CancellationToken ct) => Pacer.WaitAsync(requests, true, ct);
+
+    /// <summary>Plex refused a request, from a check, the guide or a stream: stop the bulk requests for a minute.</summary>
+    public static void TooManyRequests()
+    {
+        if (Pacer.TooMany())
         {
-            await Task.Delay(wait, ct).ConfigureAwait(false);
+            Activity.Add(ActivityKind.Warning, "Plex says there were too many requests: the stream checks and guide updates wait a minute");
         }
     }
 
@@ -139,7 +133,7 @@ public class PlexClient
     }
 
     /// <summary>
-    /// GET a provider JSON document with the token, paced by <see cref="ThrottleAsync"/>. A 401 gets one retry with a
+    /// GET a provider JSON document with the token, paced by <see cref="Pacer"/>. A 401 gets one retry with a
     /// fresh token, a 429 one retry after the wait Plex asks for (at most a minute).
     /// </summary>
     internal static TimeSpan AnswerTimeout { get; set; } = TimeSpan.FromSeconds(30);
@@ -149,7 +143,7 @@ public class PlexClient
         var renewed = false;
         for (var attempt = 0; ; attempt++)
         {
-            await ThrottleAsync(1, ct).ConfigureAwait(false);
+            await Pacer.WaitAsync(1, false, ct).ConfigureAwait(false);
             var token = await GetTokenAsync(renewed, ct).ConfigureAwait(false);
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             AddPlexHeaders(req);
@@ -184,6 +178,11 @@ public class PlexClient
             {
                 renewed = true;
                 continue;
+            }
+
+            if (resp.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                TooManyRequests();
             }
 
             if (resp.StatusCode == HttpStatusCode.TooManyRequests && attempt < 2)
