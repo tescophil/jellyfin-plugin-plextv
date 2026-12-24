@@ -3,6 +3,7 @@ using System.Text;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Models;
 using Jellyfin.Plugin.Shared.LiveTvDedupe;
+using Jellyfin.Plugin.Shared.Subtitles;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ public class PlexService
 
     private readonly PlexClient _client;
     private readonly ChannelStore _store;
+    private readonly SubtitleStore _subtitles;
     private readonly HealthChecker _checker;
     private readonly ChannelDedupe _dedupe;
     private readonly GuideCache _guide;
@@ -33,6 +35,7 @@ public class PlexService
         PlexClient client,
         ChannelStore store,
         HealthChecker checker,
+        SubtitleStore subtitles,
         GuideCache guide,
         IServerConfigurationManager config,
         IApplicationPaths paths,
@@ -43,6 +46,7 @@ public class PlexService
         _client = client;
         _store = store;
         _checker = checker;
+        _subtitles = subtitles;
         _guide = guide;
         _logger = logger;
         _httpFactory = httpFactory;
@@ -369,6 +373,7 @@ public class PlexService
     {
         var cfg = Plugin.Instance!.Configuration;
         var results = new ConcurrentDictionary<string, (bool Ok, string? Error)>();
+        var subtitles = new ConcurrentDictionary<string, SubtitleScan>();
         var samples = new ConcurrentDictionary<string, ConcurrentBag<string>>();
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
@@ -380,7 +385,7 @@ public class PlexService
             try
             {
                 var trace = new StringBuilder();
-                var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, ct).ConfigureAwait(false);
+                var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, subtitles.GetOrAdd(channel.Key, _ => new SubtitleScan()), ct).ConfigureAwait(false);
                 var clean = error == null ? null : PlexClient.Sanitize(error);
                 results[channel.Key] = (ok, clean);
                 if (!ok && clean != null)
@@ -403,6 +408,15 @@ public class PlexService
                 progress.Report(5 + (85.0 * n / total));
             }
         })).ConfigureAwait(false);
+
+        // Which channels have subtitles, from the same playlists and segments.
+        _subtitles.Update(subtitles, DateTime.UtcNow);
+        Activity.Add(ActivityKind.Refresh, _subtitles.Summary(channels.Select(c => c.Key)));
+        foreach (var example in channels.Where(c => subtitles.TryGetValue(c.Key, out var s) && s.Example != null)
+                     .Select(c => (c.Name, Scan: subtitles[c.Key])).DistinctBy(e => string.Join(",", e.Scan.Tracks.Select(t => t.Format).Distinct())).Take(4))
+        {
+            Activity.Add(ActivityKind.Info, "Subtitle track as listed: " + example.Scan.Example, example.Name);
+        }
 
         run.Checked = results.Count;
         run.TopErrors = results.Values
@@ -463,21 +477,21 @@ public class PlexService
 
     /// <summary>"Empty playlist"-type answers and timeouts get one more try a couple of seconds later.</summary>
     private async Task<(bool Ok, string? Error)> CheckWithRetryAsync(
-        PlexChannel channel, PluginConfiguration cfg, StringBuilder trace, CancellationToken ct)
+        PlexChannel channel, PluginConfiguration cfg, StringBuilder trace, SubtitleScan subtitles, CancellationToken ct)
     {
         try
         {
             // A check reads two playlists from Plex (master and media); pace them with the guide requests.
             await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
             var url = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
-            var result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace).ConfigureAwait(false);
+            var result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             if (!result.Ok && result.Error != null && IsRetryable(result.Error))
             {
                 await Task.Delay(TimeSpan.FromSeconds(result.Error.StartsWith("HTTP 429", StringComparison.Ordinal) ? 30 : 2), ct).ConfigureAwait(false);
                 await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
                 trace.AppendLine("--- first attempt: " + result.Error + " -> retrying ---");
                 url = await _client.GetStreamUrlAsync(channel, result.Error.StartsWith("HTTP 401", StringComparison.Ordinal), ct).ConfigureAwait(false);
-                result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace).ConfigureAwait(false);
+                result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             }
 
             return result;
