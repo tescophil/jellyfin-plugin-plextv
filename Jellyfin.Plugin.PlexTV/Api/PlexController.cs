@@ -637,8 +637,7 @@ public class PlexController : ControllerBase
             Running = _service.IsRunning,
             InLiveTv = _registrar.IsRegistered(),
             IconVersion = IconGenerator.Version,
-            Progress = _service.Progress,
-            Phase = _service.Phase,
+            Task = _service.TaskProgress() is { } task ? new { task.Phase, task.Progress } : null,
             LastRefresh = lastRefresh,
             LastRun = lastRun,
             cfg.ShowChannelNumbers,
@@ -736,7 +735,7 @@ public class PlexController : ControllerBase
     [Authorize(Policy = "RequiresElevation")]
     public IActionResult Refresh()
     {
-        if (_service.IsRunning)
+        if (_service.TaskProgress() != null)
         {
             return Ok(new { Started = false, Message = "A refresh is already running." });
         }

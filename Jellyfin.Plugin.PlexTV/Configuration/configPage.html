@@ -1136,11 +1136,13 @@
                 renderGuideState(status);
 
                 iconVersion = status.IconVersion || 1;
-                var pct = Math.max(0, Math.min(100, Math.round(status.Progress || 0)));
-                if (status.Running) {
+                // The whole task, with the same percentage as Jellyfin's dashboard: the guide download comes after the checks.
+                var task = status.Task;
+                var pct = Math.max(0, Math.min(100, Math.round((task && task.Progress) || 0)));
+                if (task) {
                     el('progressBox').style.display = '';
                     el('progressFill').style.width = pct + '%';
-                    el('progressText').textContent = (status.Phase || 'Working') + ' - ' + pct + '%';
+                    el('progressText').textContent = (task.Phase || 'Working') + ' - ' + pct + '%';
                     el('btnRefresh').disabled = true;
                 } else {
                     if (startedSeen || Date.now() > pollGraceUntil) el('progressBox').style.display = 'none';
@@ -1176,7 +1178,7 @@
 
                 var graceActive = Date.now() < pollGraceUntil;
                 // While changes wait, keep checking so the box clears once Jellyfin fetches the guide.
-                var keepPolling = status.Running || (status.Guide && status.Guide.Running) || graceActive || pendingCount > 0;
+                var keepPolling = !!task || graceActive || pendingCount > 0;
                 if (keepPolling && !poll) {
                     poll = setInterval(refreshStatus, 3000);
                 } else if (!keepPolling && poll) {
