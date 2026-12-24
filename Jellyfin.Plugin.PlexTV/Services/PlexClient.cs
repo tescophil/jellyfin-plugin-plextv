@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Models;
 using MediaBrowser.Common.Net;
@@ -21,6 +22,10 @@ public class PlexClient
 
     /// <summary>User-Agent to send; configurable in the plugin settings.</summary>
     public static string UserAgent => Pick(Plugin.Instance?.Configuration.UserAgent, PlexDefaults.UserAgent);
+
+    /// <summary>Removes the Plex token (and other secrets) from any message before it is stored or shown.</summary>
+    public static string Sanitize(string message) =>
+        Regex.Replace(message, "(?i)(x-plex-token|jwt|key)=[^&\\s\"']+", "$1=...");
 
     private static PluginConfiguration Cfg => Plugin.Instance!.Configuration;
 
