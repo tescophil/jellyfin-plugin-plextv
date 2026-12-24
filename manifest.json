@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.17.12",
+        "changelog": "- **The CC badge now says whether a channel's subtitles have words in them.** Some channels list a subtitle track that may never have anything in it. The stream check now opens each WebVTT track and looks for words. A solid CC badge means words were seen; a dashed one means the track is only listed so far.\n- Nobody may be talking when it looks, so results fill in over a few daily refreshes. Once words are seen, that channel's track is left alone for a week. The Status tab, the filter and the log show the numbers.\n- These requests count towards the limit on requests to Plex.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.17/plex-tv_1.4.17.12.zip",
+        "checksum": "7f1c98b686ba3858588426946fae4b3d",
+        "timestamp": "2026-12-24T23:10:13Z"
+      },
+      {
+        "version": "1.4.17.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **The CC badge now says whether a channel's subtitles have words in them.** Some channels list a subtitle track that may never have anything in it. The stream check now opens each WebVTT track and looks for words. A solid CC badge means words were seen; a dashed one means the track is only listed so far.\n- Nobody may be talking when it looks, so results fill in over a few daily refreshes. Once words are seen, that channel's track is left alone for a week. The Status tab, the filter and the log show the numbers.\n- These requests count towards the limit on requests to Plex.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.17/plex-tv_1.4.17.11.zip",
+        "checksum": "eafc715d5063c52f112681cdd32a6a82",
+        "timestamp": "2026-12-24T23:10:12Z"
+      },
+      {
         "version": "1.4.16.12",
         "changelog": "- **Stream checks no longer interrupt what you are watching.** Plex allows about 500 requests a minute, shared by playback and the checks. The checks now go slower while someone is watching, and stop for a minute if Plex says there were too many requests. A refresh takes longer while a channel is playing.\n- **\"Also run ffmpeg on each stream\" makes far fewer requests.** It now opens one quality level instead of all of them, and its requests count towards the limit.\n- A channel is no longer marked as failing because Plex said there were too many requests; its last result stays.",
         "targetAbi": "12.0.0.0",
