@@ -26,7 +26,8 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
             Sanitize = PlexClient.Sanitize,
             VideoMode = () => Plugin.Instance?.Configuration.VideoMode,
             CaptureStreams = () => Plugin.Instance?.Configuration.CaptureStreams == true,
-            PrepareRequest = RegionRouting.Apply
+            PrepareRequest = RegionRouting.Apply,
+            TooManyRequests = PlexClient.TooManyRequests
         });
         serviceCollection.AddSingleton<StreamRemuxer>();
         serviceCollection.AddSingleton(new SubtitleStore(() => Plugin.Instance?.StateFile("subtitles.json")));

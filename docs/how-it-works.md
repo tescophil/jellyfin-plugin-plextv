@@ -14,6 +14,8 @@ All checked against the live service before the plugin was written.
 
 The provider answers about 500 requests a minute from one address (`x-ratelimit-limit`) and 429 beyond that, so
 every bulk request (guide days, stream checks) goes through one pacer (240 a minute by default).
+Playback counts towards the same limit, so checks drop to 90 a minute while a stream runs, and a 429 on anything,
+streams included, stops the bulk requests for a minute.
 
 ## Channel refresh (startup, daily 3am)
 
