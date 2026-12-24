@@ -34,7 +34,7 @@ and fills days without a Plex guide, and gaps of an hour or more, with placehold
 Refresh Guide is started if anything changed.
 
 Jellyfin fills its Movies, Sports, News and For Kids sections by looking for words among a programme's categories. Plex
-calls every one-off a "movie", matches included, so `Shared/ProgrammeKinds.cs` works out the section from the channel's
+calls every one-off a "movie", matches included, so `shared/common/ProgrammeKinds.cs` works out the section from the channel's
 name and group and the programme's genres, length and episode details. The plugin sets its guide entry in Live TV to look
 for just the words it writes, because Jellyfin's defaults count "documentary" as news. Lists you have changed are left alone.
 
@@ -53,7 +53,7 @@ while keeping Jellyfin's feed alive. Because Jellyfin gets a plain TS stream, it
 
 ## Duplicate check
 
-`Shared/ChannelDedupe.cs` has no dependency on the rest of the plugin:
+`shared/common/ChannelDedupe.cs` has no dependency on the rest of the plugin:
 
 - `new ChannelDedupe("Plex", config, paths, services, httpFactory, logger)` - the name is the plugin's entry in the
   priority list.
@@ -70,7 +70,7 @@ while keeping Jellyfin's feed alive. Because Jellyfin gets a plain TS stream, it
 
 The check runs at each channel refresh and again when Jellyfin reads the playlist.
 
-To add it to another plugin: copy the file, construct it with that plugin's name (`BBC`, `Pluto`), call `Publish`
+To add it to another plugin: add the shared code (see the README in `shared/`), construct it with that plugin's name (`BBC`, `Pluto`), call `Publish`
 after the plugin's stream checks and `FindSkipsAsync` before building its playlist, and leave the returned channels
 out of the M3U and XMLTV.
 
@@ -82,4 +82,4 @@ Jellyfin then re-encodes the video until the channel is closed.
 
 For Plex channels only, the plugin has the first retry copied again. If the player then fails within a minute, it
 can't play the copy, and Jellyfin re-encodes as usual; if it played for longer, it is copied again. Each decision is in
-the plugin's log. The code is in `Shared/CopyOnRetry.cs`.
+the plugin's log. The code is in `shared/common/CopyOnRetry.cs`.

@@ -43,8 +43,8 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
 
 ## Duplicate check
 
-The duplicate check is a self-contained file, [`Shared/ChannelDedupe.cs`](Jellyfin.Plugin.PlexTV/Shared/ChannelDedupe.cs),
-written so the same file can be dropped into the BBC and Pluto TV plugins.
+The duplicate check is a self-contained file, [`common/ChannelDedupe.cs`](https://github.com/tescophil/jellyfin-livetv-shared/blob/main/common/ChannelDedupe.cs),
+in the repo of code shared with the BBC and Pluto TV plugins.
 
 - **Priority.** Each plugin has a priority list, highest first. The default is `BBC`, `Pluto`, `Plex`. Each line is
   matched against a tuner's name and address in Jellyfin's Live TV settings. A line `*` stands for every tuner not

@@ -25,7 +25,8 @@ All methods need a Jellyfin restart afterwards. Each release is built for **Jell
 
 ## Build from source
 
-Needs the .NET 10 SDK.
+Needs the .NET 10 SDK. Clone with `git clone --recurse-submodules`, because part of the code is in the shared repo in
+`shared/`.
 
 ```bash
 ./build.sh 1.0.0.12 12      # Jellyfin 12.x
