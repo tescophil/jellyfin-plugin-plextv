@@ -3,6 +3,7 @@ using System.Text;
 using Jellyfin.Plugin.PlexTV.Configuration;
 using Jellyfin.Plugin.PlexTV.Services;
 using Jellyfin.Plugin.Shared.Cpu;
+using Jellyfin.Plugin.Shared.Subtitles;
 using Jellyfin.Plugin.Shared.Tasks;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Common.Configuration;
@@ -28,6 +29,7 @@ public class PlexController : ControllerBase
 {
     private readonly PlexService _service;
     private readonly PlexClient _client;
+    private readonly SubtitleStore _subtitles;
     private readonly ChannelStore _store;
     private readonly GuideCache _guide;
     private readonly PlaylistBuilder _builder;
@@ -44,6 +46,7 @@ public class PlexController : ControllerBase
     public PlexController(
         PlexService service,
         PlexClient client,
+        SubtitleStore subtitles,
         ChannelStore store,
         GuideCache guide,
         PlaylistBuilder builder,
@@ -59,6 +62,7 @@ public class PlexController : ControllerBase
     {
         _service = service;
         _client = client;
+        _subtitles = subtitles;
         _store = store;
         _guide = guide;
         _builder = builder;
@@ -585,6 +589,7 @@ public class PlexController : ControllerBase
         var noGuide = _guide.NoGuideToday();
         var schemeNumbers = cfg.ShowChannelNumbers ? ChannelNumbers.SchemeNumbers(cfg, published) : new Dictionary<string, string>();
         var customNumbers = ChannelNumbers.Overrides(cfg);
+        var subtitles = _subtitles.All();
         var publishedKeys = published.Select(v => v.Channel.Key).ToHashSet(StringComparer.Ordinal);
         var channels = _store.GetViews(cfg).Select(v =>
         {
@@ -622,6 +627,7 @@ public class PlexController : ControllerBase
                 v.Included,
                 v.Overridden,
                 State = state,
+                Subtitles = subtitles.TryGetValue(v.Channel.Key, out var tracks) ? tracks.Select(t => new { t.Format, t.Language, t.Source, t.Seen }) : null,
                 Failures = h?.ConsecutiveFailures ?? 0,
                 PlexNumber = v.Channel.Number > 0 ? v.Channel.Number : (int?)null,
                 NoGuide = noGuide.Contains(v.Channel.GridKey),
