@@ -17,7 +17,18 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<PlaylistBuilder>();
         serviceCollection.AddSingleton<GuideCache>();
         serviceCollection.AddSingleton<PlexService>();
+        serviceCollection.AddSingleton(new StreamSource
+        {
+            Name = "Plex",
+            UserAgent = () => PlexClient.UserAgent,
+            CaptureFolder = "plextv-capture",
+            Sanitize = PlexClient.Sanitize,
+            VideoMode = () => Plugin.Instance?.Configuration.VideoMode,
+            CaptureStreams = () => Plugin.Instance?.Configuration.CaptureStreams == true,
+            PrepareRequest = RegionRouting.Apply
+        });
         serviceCollection.AddSingleton<StreamRemuxer>();
+        StreamStats.Location = () => Plugin.Instance!.StateFile("stream-stats.json");
         serviceCollection.AddSingleton<GuideRefresher>();
         serviceCollection.AddSingleton<LiveTvRegistrar>();
         serviceCollection.AddHostedService<LiveTvStartup>();

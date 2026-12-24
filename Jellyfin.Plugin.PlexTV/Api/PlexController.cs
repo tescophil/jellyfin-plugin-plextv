@@ -296,7 +296,7 @@ public class PlexController : ControllerBase
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
         {
-            await _remuxer.CopyToAsync(GetUrl, PlexClient.UserAgent, Response.Body, name, streamCts.Token, running).ConfigureAwait(false);
+            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running).ConfigureAwait(false);
         }
         finally
         {
@@ -559,7 +559,7 @@ public class PlexController : ControllerBase
             {
                 var (status, programmes, error) = await _client.FetchGridAsync(channels[0].GridKey, DateOnly.FromDateTime(DateTime.UtcNow), ct).ConfigureAwait(false);
                 lines.Add($"Guide for {channels[0].Name} today: " + (status == PlexClient.GridStatus.Ok ? $"{programmes.Count} programmes" : status + " (" + error + ")"));
-                lines.Add("Example stream URL: " + HealthChecker.Sanitize(await _client.GetStreamUrlAsync(channels[0], false, ct).ConfigureAwait(false)));
+                lines.Add("Example stream URL: " + PlexClient.Sanitize(await _client.GetStreamUrlAsync(channels[0], false, ct).ConfigureAwait(false)));
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or KeyNotFoundException)

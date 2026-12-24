@@ -378,7 +378,7 @@ public class PlexService
             {
                 var trace = new StringBuilder();
                 var (ok, error) = await CheckWithRetryAsync(channel, cfg, trace, ct).ConfigureAwait(false);
-                var clean = error == null ? null : HealthChecker.Sanitize(error);
+                var clean = error == null ? null : PlexClient.Sanitize(error);
                 results[channel.Key] = (ok, clean);
                 if (!ok && clean != null)
                 {
@@ -412,7 +412,7 @@ public class PlexService
             .OrderByDescending(kv => results.Values.Count(v => v.Error == kv.Key))
             .Take(5)
             .SelectMany(kv => kv.Value)
-            .Select(HealthChecker.Sanitize)
+            .Select(PlexClient.Sanitize)
             .ToList();
 
         // Network errors, timeouts or 401/403/429 on most channels point at our connection or token, not the channels.
@@ -467,14 +467,14 @@ public class PlexService
             // A check reads two playlists from Plex (master and media); pace them with the guide requests.
             await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
             var url = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
-            var result = await _checker.CheckAsync(url, cfg, ct, trace).ConfigureAwait(false);
+            var result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace).ConfigureAwait(false);
             if (!result.Ok && result.Error != null && IsRetryable(result.Error))
             {
                 await Task.Delay(TimeSpan.FromSeconds(result.Error.StartsWith("HTTP 429", StringComparison.Ordinal) ? 30 : 2), ct).ConfigureAwait(false);
                 await _client.ThrottleAsync(2, ct).ConfigureAwait(false);
                 trace.AppendLine("--- first attempt: " + result.Error + " -> retrying ---");
                 url = await _client.GetStreamUrlAsync(channel, result.Error.StartsWith("HTTP 401", StringComparison.Ordinal), ct).ConfigureAwait(false);
-                result = await _checker.CheckAsync(url, cfg, ct, trace).ConfigureAwait(false);
+                result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace).ConfigureAwait(false);
             }
 
             return result;
