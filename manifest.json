@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.11.12",
+        "changelog": "- **Fewer restarts when Plex has a hiccup.** When Plex's servers answered with an error, the plugin gave up on the playlist after three quick tries and started over on a new session, which could replay part of an ad. A channel that is already playing now keeps trying for about 8 seconds before it starts over. If Plex says the session is gone, the plugin still starts over as quickly as before. The Pluto TV plugin 1.2.11 has the same change.\n- **Quieter log.** The \"nothing to send for 3s\" and \"data flowing again\" messages are now only logged for waits of 10 seconds or longer; shorter waits are normal and show at debug level. The log now also shows when a playlist first fails, and how many tries it took to come back.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.11/plex-tv_1.4.11.12.zip",
+        "checksum": "5fea3ba8bacd8b0d853d50573a1bbb4d",
+        "timestamp": "2026-12-24T09:50:36Z"
+      },
+      {
+        "version": "1.4.11.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Fewer restarts when Plex has a hiccup.** When Plex's servers answered with an error, the plugin gave up on the playlist after three quick tries and started over on a new session, which could replay part of an ad. A channel that is already playing now keeps trying for about 8 seconds before it starts over. If Plex says the session is gone, the plugin still starts over as quickly as before. The Pluto TV plugin 1.2.11 has the same change.\n- **Quieter log.** The \"nothing to send for 3s\" and \"data flowing again\" messages are now only logged for waits of 10 seconds or longer; shorter waits are normal and show at debug level. The log now also shows when a playlist first fails, and how many tries it took to come back.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.11/plex-tv_1.4.11.11.zip",
+        "checksum": "d73682fa7910ed37cf8d2223e9795dcf",
+        "timestamp": "2026-12-24T09:50:36Z"
+      },
+      {
         "version": "1.4.10.12",
         "changelog": "- **Changing the duplicate priority no longer lists channels twice.** The check compared channels with the ones Jellyfin showed for the other plugin, and that list lacked the channels the other plugin had left out under the old order. So after a swap of Plex and Pluto both plugins listed them. The plugins now share every channel they have, also those left out, and each one checks again whenever Jellyfin reads its channel list.\n- If the plugins' priority lists disagree, so that each puts the other one higher, neither leaves channels out for the other and the Duplicates tab says so. Update the BBC TV, Plex TV and Pluto TV plugins together: the fix needs the new version of each.",
         "targetAbi": "12.0.0.0",
