@@ -25,6 +25,16 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
   itself and hands Jellyfin one continuous MPEG-TS feed through Jellyfin's own ffmpeg (copy, or re-encode to a fixed
   720p/1080p). Jellyfin sees an ordinary TS tuner, so live viewing, pausing and recording all work; there is no HLS
   pass-through.
+- **Subtitles while you watch.** Jellyfin can't show subtitles on live channels itself, so this plugin passes them to
+  the [Now and Next](https://github.com/tescophil/jellyfin-plugin-nownext) plugin (1.37 or later), which draws them
+  over the picture. It works on channels that send a WebVTT subtitle track. Channels that only have captions hidden
+  inside the picture get no badge in Now and Next, as those can't be shown yet. They are only fetched while someone
+  has them on.
+  - **Yellow button** on the remote turns them on and off. They are matched to the picture, and can be shifted earlier
+    or later on each device if a TV shows them out of step.
+  - **CC badges** show which channels have subtitles, on this plugin's Channels tab and in Now and Next's guide: solid
+    once words were seen, dashed when the channel only lists subtitles so far. The channel refresh looks for words,
+    and so does watching with subtitles on.
 - **A guide that doesn't hammer Plex.** Plex serves its guide one channel and one day per request. The plugin keeps
   what it fetched, and each channel refresh (at startup and daily at 3am) fetches the next 28 hours, paced to stay well under Plex's rate limit. Channels Plex has no
   guide for (it answers 404) get **placeholder entries** named after the channel, so they still appear in the guide
