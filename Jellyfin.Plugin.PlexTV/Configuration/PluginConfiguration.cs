@@ -101,7 +101,10 @@ public class PluginConfiguration : BasePluginConfiguration
     public string UserAgent { get; set; } = string.Empty;
 
     /// <summary>Most requests a minute the plugin makes to Plex's provider for guide days and stream checks (Plex allows about 500).</summary>
-    public int ProviderRequestsPerMinute { get; set; } = 240;
+    public int ProviderRequestsPerMinute { get; set; } = 120;
+
+    /// <summary>Which one-off changes have been made to these settings.</summary>
+    public int SettingsVersion { get; set; }
 
     /// <summary>Hours an anonymous token is used before a new one is fetched.</summary>
     public int TokenHours { get; set; } = 6;

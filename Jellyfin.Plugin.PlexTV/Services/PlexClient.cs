@@ -51,7 +51,7 @@ public class PlexClient
     // ---------------------------------------------------------------- pacing
 
     /// <summary>Most requests a minute for stream checks while a stream is running.</summary>
-    private const int ChecksWhileWatching = 90;
+    private const int ChecksWhileWatching = 60;
 
     /// <summary>
     /// Plex's provider allows about 500 requests a minute from one address, streams included, and answers 429 beyond

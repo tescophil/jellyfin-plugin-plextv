@@ -1,3 +1,4 @@
+using Jellyfin.Plugin.Shared.Subtitles;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Hosting;
 
@@ -11,19 +12,25 @@ public class LiveTvStartup : IHostedService
     private readonly LiveTvRegistrar _registrar;
     private readonly PlexService _service;
     private readonly ITaskManager _taskManager;
+    private readonly ChannelStore _store;
+    private readonly SubtitleStore _subtitles;
     private Dictionary<string, string>? _lineup;
 
-    public LiveTvStartup(LiveTvRegistrar registrar, ITaskManager taskManager, PlexService service)
+    public LiveTvStartup(LiveTvRegistrar registrar, ITaskManager taskManager, PlexService service, ChannelStore store, SubtitleStore subtitles)
     {
         _registrar = registrar;
         _taskManager = taskManager;
         _service = service;
+        _store = store;
+        _subtitles = subtitles;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         Activity.Add(ActivityKind.Info, "Plugin started");
+        Upgrade();
         _registrar.Ensure();
+        LiveSubtitles.ShareChannels("PlexTV", SubtitledChannels);
         if (Plugin.Instance != null)
         {
             _lineup = PendingChanges.LineupSettings(Plugin.Instance.Configuration);
@@ -31,6 +38,41 @@ public class LiveTvStartup : IHostedService
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>One-off changes to settings saved by older versions.</summary>
+    private static void Upgrade()
+    {
+        if (Plugin.Instance is not { } plugin || plugin.Configuration.SettingsVersion >= 1)
+        {
+            return;
+        }
+
+        // The old normal setting went over Plex's limit about once a minute.
+        var cfg = plugin.Configuration;
+        if (cfg.ProviderRequestsPerMinute == 240)
+        {
+            cfg.ProviderRequestsPerMinute = 120;
+        }
+
+        cfg.SettingsVersion = 1;
+        plugin.SaveConfiguration();
+    }
+
+    /// <summary>The stream addresses of the channels with subtitles, for the CC badge in Now and Next.</summary>
+    private string[] SubtitledChannels(string server)
+    {
+        var cfg = Plugin.Instance?.Configuration;
+        if (cfg == null)
+        {
+            return Array.Empty<string>();
+        }
+
+        // The same address the playlist uses: the one in the settings, or else the one Jellyfin asks at.
+        var configured = cfg.ServerBaseUrl?.Trim().TrimEnd('/');
+        var baseUrl = string.IsNullOrEmpty(configured) ? server : configured;
+        var keys = _subtitles.Showable();
+        return _store.GetChannels().Where(c => keys.Contains(c.Key)).Select(c => PlaylistBuilder.StreamUrl(baseUrl, cfg, c)).ToArray();
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
