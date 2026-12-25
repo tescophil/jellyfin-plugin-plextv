@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.PlexTV.Services;
 using Jellyfin.Plugin.Shared.Guide;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Tasks;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,7 @@ public class RefreshTask : IScheduledTask
     private readonly GuideRefresher _jellyfinGuide;
     private readonly ChannelStore _store;
     private readonly ILibraryManager _library;
+    private readonly IConfigurationManager _config;
     private readonly ILogger<RefreshTask> _logger;
 
     public RefreshTask(
@@ -29,6 +31,7 @@ public class RefreshTask : IScheduledTask
         GuideRefresher jellyfinGuide,
         ChannelStore store,
         ILibraryManager library,
+        IConfigurationManager config,
         ILogger<RefreshTask> logger)
     {
         _service = service;
@@ -37,6 +40,7 @@ public class RefreshTask : IScheduledTask
         _jellyfinGuide = jellyfinGuide;
         _store = store;
         _library = library;
+        _config = config;
         _logger = logger;
     }
 
@@ -63,7 +67,7 @@ public class RefreshTask : IScheduledTask
         var fetched = await _guide.UpdateAsync(new Scaled(progress, PlexService.ShareOfTask, 1 - (PlexService.ShareOfTask / 100)), cancellationToken).ConfigureAwait(false);
 
         // Before Jellyfin's guide refresh, which would delete them one at a time.
-        await EndedProgrammes.ClearAsync(_library, _logger, m => Activity.Add(ActivityKind.Refresh, m), cancellationToken).ConfigureAwait(false);
+        await EndedProgrammes.ClearAsync(_library, _config, LiveTvRegistrar.PlaylistPath, _logger, m => Activity.Add(ActivityKind.Refresh, m), cancellationToken).ConfigureAwait(false);
 
         // The refresh is only finished now, guide included.
         if (_store.GetRunInfo().LastRun is { } run)
