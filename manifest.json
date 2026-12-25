@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.20.12",
+        "changelog": "- **Subtitles can now be shown while you watch**, with the Now and Next plugin (1.35 or later): press the yellow button. This works on channels with a WebVTT subtitle track, which get a CC badge in Now and Next once the stream check has seen words in it. Channels that only have captions hidden inside the picture can't show them yet.\n- **Requests to Plex are now limited to 120 a minute instead of 240**, as Plex refused some at the old speed. If you had left that setting at 240, it is changed for you once. The checks also slow down a little more while someone is watching.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.20/plex-tv_1.4.20.12.zip",
+        "checksum": "b1ce02eebbc256462294cdca63996196",
+        "timestamp": "2026-12-25T12:19:09Z"
+      },
+      {
+        "version": "1.4.20.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Subtitles can now be shown while you watch**, with the Now and Next plugin (1.35 or later): press the yellow button. This works on channels with a WebVTT subtitle track, which get a CC badge in Now and Next once the stream check has seen words in it. Channels that only have captions hidden inside the picture can't show them yet.\n- **Requests to Plex are now limited to 120 a minute instead of 240**, as Plex refused some at the old speed. If you had left that setting at 240, it is changed for you once. The checks also slow down a little more while someone is watching.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.20/plex-tv_1.4.20.11.zip",
+        "checksum": "ea9d88cf434021bb036e20701df04715",
+        "timestamp": "2026-12-25T12:19:09Z"
+      },
+      {
         "version": "1.4.19.12",
         "changelog": "- **Clearing out ended programmes now only covers this plugin's own channels (Jellyfin 12).** The last version cleared ended programmes from every tuner's part of the guide. Now only Plex TV's are cleared, and other tuners' programmes are left alone.",
         "targetAbi": "12.0.0.0",
