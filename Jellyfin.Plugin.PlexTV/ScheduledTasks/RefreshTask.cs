@@ -1,5 +1,8 @@
 using Jellyfin.Plugin.PlexTV.Services;
+using Jellyfin.Plugin.Shared.Guide;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Tasks;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PlexTV.ScheduledTasks;
 
@@ -16,14 +19,25 @@ public class RefreshTask : IScheduledTask
     private readonly GuideCache _guide;
     private readonly GuideRefresher _jellyfinGuide;
     private readonly ChannelStore _store;
+    private readonly ILibraryManager _library;
+    private readonly ILogger<RefreshTask> _logger;
 
-    public RefreshTask(PlexService service, LiveTvRegistrar registrar, GuideCache guide, GuideRefresher jellyfinGuide, ChannelStore store)
+    public RefreshTask(
+        PlexService service,
+        LiveTvRegistrar registrar,
+        GuideCache guide,
+        GuideRefresher jellyfinGuide,
+        ChannelStore store,
+        ILibraryManager library,
+        ILogger<RefreshTask> logger)
     {
         _service = service;
         _registrar = registrar;
         _guide = guide;
         _jellyfinGuide = jellyfinGuide;
         _store = store;
+        _library = library;
+        _logger = logger;
     }
 
     public string Name => "Refresh Plex TV channels and check streams";
@@ -47,6 +61,9 @@ public class RefreshTask : IScheduledTask
         // Plex's guide is one request per channel per day, so it is cached: only days that are missing or older than
         // 12 hours are fetched, for the channels sent to Jellyfin.
         var fetched = await _guide.UpdateAsync(new Scaled(progress, PlexService.ShareOfTask, 1 - (PlexService.ShareOfTask / 100)), cancellationToken).ConfigureAwait(false);
+
+        // Before Jellyfin's guide refresh, which would delete them one at a time.
+        await EndedProgrammes.ClearAsync(_library, _logger, m => Activity.Add(ActivityKind.Refresh, m), cancellationToken).ConfigureAwait(false);
 
         // The refresh is only finished now, guide included.
         if (_store.GetRunInfo().LastRun is { } run)
