@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.18.12",
+        "changelog": "- **Jellyfin's guide refresh is much shorter on servers with many channels (Jellyfin 12).** Jellyfin deletes ended programmes one at a time at the end of its guide refresh, which can take over an hour on a Raspberry Pi. This plugin's daily channel refresh now clears them out in bulk first, so Jellyfin has next to nothing left to delete.\n- Only programmes that ended more than an hour ago are cleared, from every tuner. Jellyfin would delete the same ones. Recordings are not touched.\n- The log says how many were cleared and how long it took.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.18/plex-tv_1.4.18.12.zip",
+        "checksum": "df77574fd2db7618eb0e041f14551ab1",
+        "timestamp": "2026-12-25T07:34:01Z"
+      },
+      {
+        "version": "1.4.18.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Jellyfin's guide refresh is much shorter on servers with many channels (Jellyfin 12).** Jellyfin deletes ended programmes one at a time at the end of its guide refresh, which can take over an hour on a Raspberry Pi. This plugin's daily channel refresh now clears them out in bulk first, so Jellyfin has next to nothing left to delete.\n- Only programmes that ended more than an hour ago are cleared, from every tuner. Jellyfin would delete the same ones. Recordings are not touched.\n- The log says how many were cleared and how long it took.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.18/plex-tv_1.4.18.11.zip",
+        "checksum": "c3aed7a8ff0799596b3a3d478b1a9ea6",
+        "timestamp": "2026-12-25T07:34:00Z"
+      },
+      {
         "version": "1.4.17.12",
         "changelog": "- **The CC badge now says whether a channel's subtitles have words in them.** Some channels list a subtitle track that may never have anything in it. The stream check now opens each WebVTT track and looks for words. A solid CC badge means words were seen; a dashed one means the track is only listed so far.\n- Nobody may be talking when it looks, so results fill in over a few daily refreshes. Once words are seen, that channel's track is left alone for a week. The Status tab, the filter and the log show the numbers.\n- These requests count towards the limit on requests to Plex.",
         "targetAbi": "12.0.0.0",
