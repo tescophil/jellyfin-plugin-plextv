@@ -13,8 +13,8 @@ All checked against the live service before the plugin was written.
 | Stream | `GET https://epg.provider.plex.tv/library/parts/<id>.m3u8?X-Plex-Token=…` returns an HLS master playlist (needs the token). A channel outside the caller's country gets 404 “Channel not available in current location”, so for another region's channel the plugin sends that region's address with the master and variant playlist requests. Its variant playlists stay on the provider, the segments come from the channel's own CDN. |
 
 The provider answers about 500 requests a minute from one address (`x-ratelimit-limit`) and 429 beyond that, so
-every bulk request (guide days, stream checks) goes through one pacer (240 a minute by default).
-Playback counts towards the same limit, so checks drop to 90 a minute while a stream runs, and a 429 on anything,
+every bulk request (guide days, stream checks) goes through one pacer (120 a minute by default: in practice Plex starts refusing at about 200).
+Playback counts towards the same limit, so checks drop to 60 a minute while a stream runs, and a 429 on anything,
 streams included, stops the bulk requests for a minute.
 
 ## Channel refresh (startup, daily 3am)

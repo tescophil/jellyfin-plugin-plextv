@@ -22,6 +22,10 @@ public class PlaylistBuilder
     /// <summary>tvg-id used in both the playlist and the guide so Jellyfin can match them.</summary>
     public static string TvgId(PlexChannel c) => "plextv-" + c.Key;
 
+    /// <summary>A channel's stream address. Jellyfin makes its own channel id from it.</summary>
+    public static string StreamUrl(string baseUrl, PluginConfiguration cfg, PlexChannel c) =>
+        $"{baseUrl}/PlexTV/live/{Uri.EscapeDataString(c.Key)}.ts?key={Uri.EscapeDataString(cfg.AccessKey)}";
+
     public string BuildM3u(string baseUrl, PluginConfiguration cfg)
     {
         var guideUrl = $"{baseUrl}/PlexTV/guide.xml?key={Uri.EscapeDataString(cfg.AccessKey)}";
@@ -44,8 +48,7 @@ public class PlaylistBuilder
 
             sb.Append(" group-title=\"").Append(Attr(v.Group)).Append("\",").Append(M3uName(c.Name)).Append('\n');
             // A continuous .ts feed the plugin builds from Plex's HLS, which Jellyfin can buffer, share and record.
-            sb.Append(baseUrl).Append("/PlexTV/live/").Append(Uri.EscapeDataString(c.Key))
-              .Append(".ts?key=").Append(Uri.EscapeDataString(cfg.AccessKey)).Append('\n');
+            sb.Append(StreamUrl(baseUrl, cfg, c)).Append('\n');
         }
 
         return sb.ToString();
