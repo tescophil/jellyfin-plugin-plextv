@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.19.12",
+        "changelog": "- **Clearing out ended programmes now only covers this plugin's own channels (Jellyfin 12).** The last version cleared ended programmes from every tuner's part of the guide. Now only Plex TV's are cleared, and other tuners' programmes are left alone.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.19/plex-tv_1.4.19.12.zip",
+        "checksum": "4c003226536a7ba9ff64ed56492fa209",
+        "timestamp": "2026-12-25T07:45:24Z"
+      },
+      {
+        "version": "1.4.19.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Clearing out ended programmes now only covers this plugin's own channels (Jellyfin 12).** The last version cleared ended programmes from every tuner's part of the guide. Now only Plex TV's are cleared, and other tuners' programmes are left alone.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.19/plex-tv_1.4.19.11.zip",
+        "checksum": "f6c2e837859f0322d8547532a6323331",
+        "timestamp": "2026-12-25T07:45:23Z"
+      },
+      {
         "version": "1.4.18.12",
         "changelog": "- **Jellyfin's guide refresh is much shorter on servers with many channels (Jellyfin 12).** Jellyfin deletes ended programmes one at a time at the end of its guide refresh, which can take over an hour on a Raspberry Pi. This plugin's daily channel refresh now clears them out in bulk first, so Jellyfin has next to nothing left to delete.\n- Only programmes that ended more than an hour ago are cleared, from every tuner. Jellyfin would delete the same ones. Recordings are not touched.\n- The log says how many were cleared and how long it took.",
         "targetAbi": "12.0.0.0",
