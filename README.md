@@ -29,12 +29,17 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
   the [Now and Next](https://github.com/tescophil/jellyfin-plugin-nownext) plugin (1.37 or later), which draws them
   over the picture. It works on channels that send a WebVTT subtitle track. Channels that only have captions hidden
   inside the picture get no badge in Now and Next, as those can't be shown yet. They are only fetched while someone
-  has them on.
+  has them on, or the channel is being recorded.
   - **Yellow button** on the remote turns them on and off. They are matched to the picture, and can be shifted earlier
     or later on each device if a TV shows them out of step.
   - **CC badges** show which channels have subtitles, on this plugin's Channels tab and in Now and Next's guide: solid
     once words were seen, dashed when the channel only lists subtitles so far. The channel refresh looks for words,
     and so does watching with subtitles on.
+- **Subtitles with your recordings.** When Jellyfin records a channel that has a WebVTT subtitle track, the plugin
+  saves the subtitles as an `.srt` file next to the recording, with the same name, so they show up in Jellyfin like any
+  others. The file appears when the recording ends. Several recordings at once each get their own, also on one channel,
+  and whether or not someone is watching. It doesn't need Now and Next. Turn it off under **Playback > Save subtitles
+  with recordings** (press **Show advanced** first).
 - **A guide that doesn't hammer Plex.** Plex serves its guide one channel and one day per request. The plugin keeps
   what it fetched, and each channel refresh (at startup and daily at 3am) fetches the next 28 hours, paced to stay well under Plex's rate limit. Channels Plex has no
   guide for (it answers 404) get **placeholder entries** named after the channel, so they still appear in the guide
