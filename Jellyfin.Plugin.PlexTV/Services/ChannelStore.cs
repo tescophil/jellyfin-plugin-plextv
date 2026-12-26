@@ -67,6 +67,10 @@ public class ChannelStore
         return list;
     }
 
+    /// <summary>What Plex calls the country of a known region: the code itself, but GB for "uk".</summary>
+    public static string CountryOf(string regionCode) =>
+        string.Equals(regionCode, "uk", StringComparison.OrdinalIgnoreCase) ? "GB" : regionCode.ToUpperInvariant();
+
     /// <summary>The region a channel belongs to, from the current settings (null if it is no longer listed).</summary>
     public static RegionSpec? RegionOf(PluginConfiguration cfg, PlexChannel channel) =>
         AllRegions(cfg).FirstOrDefault(r => string.Equals(r.Code, channel.Region, StringComparison.OrdinalIgnoreCase));

@@ -115,16 +115,31 @@ public class PlexService
             var keys = new HashSet<string>(StringComparer.Ordinal);
             var okRegions = new HashSet<string>(StringComparer.Ordinal);
             var lineups = new List<string>();
+            var own = ChannelStore.ParseRegions(cfg.Regions).Select(r => r.Code).ToHashSet(StringComparer.Ordinal);
+            var countries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var regionIndex = 0;
             foreach (var region in regions)
             {
                 Phase = regions.Count > 1 ? $"Fetching channels ({region.Code})" : "Fetching channels";
                 progress.Report(5.0 * regionIndex++ / regions.Count);
+
+                // "local" is this server's own country, which is one of the known regions too: don't fetch the same list again.
+                if (!own.Contains(region.Code) && countries.Contains(ChannelStore.CountryOf(region.Code)))
+                {
+                    okRegions.Add(region.Code);
+                    continue;
+                }
+
                 try
                 {
                     var (list, lineup) = await _client.FetchChannelsAsync(region, ct).ConfigureAwait(false);
                     fetched.AddRange(list.Where(c => keys.Add(c.Key)));
                     okRegions.Add(region.Code);
+                    if (own.Contains(region.Code) && list.Count > 0)
+                    {
+                        countries.Add(list[0].Country);
+                    }
+
                     lineups.Add($"{region.Code}: {lineup} ({list.Count})");
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
