@@ -708,6 +708,15 @@
                             </div>
                         </div>
                     </fieldset>
+                    <fieldset class="verticalSection">
+                        <legend>Recordings</legend>
+                        <label class="emby-checkbox-label"><input id="SaveRecordingSubtitles" type="checkbox" is="emby-checkbox" /><span>Save subtitles with recordings</span></label>
+                        <div class="fieldDescription">
+                            On channels that have subtitles (the CC badge), saves them as an .srt file next to each recording
+                            Jellyfin makes, with the same name. The file appears when the recording ends. Applies to recordings
+                            that start after you save.
+                        </div>
+                    </fieldset>
                     <div class="ptv-save"><button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button></div>
                 </div>
             </form>
@@ -1550,7 +1559,7 @@
             var sourceFields = ['KnownRegions', 'TokenUrl', 'ProviderUrl', 'UserAgent'];
             var textFields = ['Regions', 'ServerBaseUrl', 'VideoMode', 'ExcludeGroups', 'ExcludeChannels', 'CategoryRules', 'DuplicatePriority', 'DuplicateMatching', 'DuplicateAlwaysKeep', 'DuplicateAlwaysSkip'].concat(sourceFields);
             var numFields = { GuideHours: 28, GuideRequestDelayMs: 250, ProviderRequestsPerMinute: 120, PlaceholderMinutes: 60, TokenHours: 6, FailureThreshold: 2, CheckConcurrency: 3 };
-            var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking', 'DuplicateCompareSchedules'];
+            var boolFields = ['FetchAllRegions', 'HealthChecksEnabled', 'DeepCheckWithFfmpeg', 'TreatEndlistAsFailure', 'ExcludeFailingChannels', 'RefreshJellyfinGuide', 'SaveRecordingSubtitles', 'CaptureStreams', 'GuideProgrammePictures', 'DuplicateCheck', 'DuplicateRequireWorking', 'DuplicateCompareSchedules'];
 
             function syncNumberOptions() { el('numberOptions').classList.toggle('ptv-off', !el('ShowChannelNumbers').checked); }
             el('ShowChannelNumbers').addEventListener('change', syncNumberOptions);
