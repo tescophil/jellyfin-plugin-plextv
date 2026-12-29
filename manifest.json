@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.25.12",
+        "changelog": "- **Channel logos with a dark background of their own** no longer get a light card, so they match the other channels. The new pictures show after the next Refresh Channels and Jellyfin guide refresh.\n- Same shared code as the BBC TV, Pluto TV, Plex TV and Samsung TV plugins. Samsung is now in the default duplicate priority list, last. A priority list you have saved stays as it is, and doesn't need Samsung added.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.25/plex-tv_1.4.25.12.zip",
+        "checksum": "06c230a94dff1ed2c01fe624d8f46f27",
+        "timestamp": "2026-12-29T21:59:24Z"
+      },
+      {
+        "version": "1.4.25.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **Channel logos with a dark background of their own** no longer get a light card, so they match the other channels. The new pictures show after the next Refresh Channels and Jellyfin guide refresh.\n- Same shared code as the BBC TV, Pluto TV, Plex TV and Samsung TV plugins. Samsung is now in the default duplicate priority list, last. A priority list you have saved stays as it is, and doesn't need Samsung added.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.25/plex-tv_1.4.25.11.zip",
+        "checksum": "96a8adcb679831baecf18624bfcc2586",
+        "timestamp": "2026-12-29T21:59:24Z"
+      },
+      {
         "version": "1.4.24.12",
         "changelog": "- The Status tab now goes by which tuner a channel comes from, not by its name. When Pluto TV or another tuner also lists a channel of the same name, its recordings and viewers no longer show up here under Coming up, in the counters or on the channel cards.",
         "targetAbi": "12.0.0.0",
