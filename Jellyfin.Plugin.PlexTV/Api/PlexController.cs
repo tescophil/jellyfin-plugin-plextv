@@ -35,6 +35,7 @@ public class PlexController : ControllerBase
     private readonly GuideCache _guide;
     private readonly PlaylistBuilder _builder;
     private readonly StreamRemuxer _remuxer;
+    private readonly FirstOpen _firstOpen;
     private readonly ITaskManager _taskManager;
     private readonly ISessionManager _sessions;
     private readonly ILiveTvManager _liveTv;
@@ -54,6 +55,7 @@ public class PlexController : ControllerBase
         GuideCache guide,
         PlaylistBuilder builder,
         StreamRemuxer remuxer,
+        FirstOpen firstOpen,
         ITaskManager taskManager,
         ISessionManager sessions,
         ILiveTvManager liveTv,
@@ -72,6 +74,7 @@ public class PlexController : ControllerBase
         _guide = guide;
         _builder = builder;
         _remuxer = remuxer;
+        _firstOpen = firstOpen;
         _taskManager = taskManager;
         _sessions = sessions;
         _liveTv = liveTv;
@@ -273,6 +276,11 @@ public class PlexController : ControllerBase
             return;
         }
 
+        var opening = _firstOpen.Begin(
+            LiveTvRegistrar.PlaylistPath,
+            [PlaylistBuilder.StreamUrl(BaseUrl(), Cfg, channel), $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}{Request.QueryString}"],
+            channel.Name);
+
         // Get the stream address before answering, so a Plex outage gives Jellyfin a clean error.
         string firstUrl;
         try
@@ -308,7 +316,7 @@ public class PlexController : ControllerBase
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
         {
-            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow)).ConfigureAwait(false);
+            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening).ConfigureAwait(false);
         }
         finally
         {
