@@ -78,6 +78,8 @@ in the repo of code shared with the BBC and Pluto TV plugins.
 - **Similar names** ("The Wicked Tuna Channel", "Wicked Tuna") count as duplicates only if 70% or more of their programmes
   match, whatever time they are on. The same name is always a duplicate, because Plex and Pluto often run the same channel to different
   timetables. Regional and other-language versions, such as BBC One Wales, are never matched this way.
+- **The same channel twice on Plex TV**, under two names, is found by its guide: the names share a word and 90% or more of the
+  programmes are the same at the same times. One that works is kept.
 - **Always keep / always skip** lists override the check for single channels.
 - The **Duplicates** tab (Show advanced) lists every channel left out, which tuner has it, what matched and how it was found to work,
   plus channels that were kept because the other copy didn't work or only its name is similar.
