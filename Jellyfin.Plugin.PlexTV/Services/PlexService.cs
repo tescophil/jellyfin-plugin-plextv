@@ -24,17 +24,23 @@ public class PlexService
     private readonly ChannelStore _store;
     private readonly SubtitleStore _subtitles;
     private readonly HealthChecker _checker;
+    private readonly StreamRemuxer _remuxer;
+    private readonly FirstOpen _firstOpen;
     private readonly ChannelDedupe _dedupe;
     private readonly GuideCache _guide;
     private readonly IHttpClientFactory _httpFactory;
     private readonly ILogger<PlexService> _logger;
     private readonly SemaphoreSlim _run = new(1, 1);
     private int _rechecking;
+    private int _detailsSaved;
+    private ConcurrentQueue<string> _detailsFailed = new();
 
     public PlexService(
         PlexClient client,
         ChannelStore store,
         HealthChecker checker,
+        StreamRemuxer remuxer,
+        FirstOpen firstOpen,
         SubtitleStore subtitles,
         GuideCache guide,
         IServerConfigurationManager config,
@@ -46,6 +52,8 @@ public class PlexService
         _client = client;
         _store = store;
         _checker = checker;
+        _remuxer = remuxer;
+        _firstOpen = firstOpen;
         _subtitles = subtitles;
         _guide = guide;
         _logger = logger;
@@ -394,6 +402,7 @@ public class PlexService
         using var gate = new SemaphoreSlim(Math.Clamp(cfg.CheckConcurrency, 1, 16));
         var done = 0;
         var total = channels.Count;
+        (_detailsSaved, _detailsFailed) = (0, new ConcurrentQueue<string>());
         var slower = 0;
 
         await Task.WhenAll(channels.Select(async channel =>
@@ -430,6 +439,12 @@ public class PlexService
                 progress.Report(5 + (85.0 * n / total));
             }
         })).ConfigureAwait(false);
+
+        if (_detailsSaved > 0 || !_detailsFailed.IsEmpty)
+        {
+            Activity.Add(ActivityKind.Refresh, $"Saved the details of {_detailsSaved} channel{(_detailsSaved == 1 ? string.Empty : "s")} for Jellyfin, so opening them the first time is fast"
+                + (_detailsFailed.IsEmpty ? string.Empty : $"; {_detailsFailed.Count} didn't work and will be tried at the next check: {string.Join(", ", _detailsFailed.Order(StringComparer.OrdinalIgnoreCase).Take(20))}"));
+        }
 
         // Which channels have subtitles, from the same playlists and segments and a look into the WebVTT tracks.
         _subtitles.Update(subtitles, DateTime.UtcNow);
@@ -539,6 +554,11 @@ public class PlexService
                 result = await _checker.CheckAsync(url, cfg.TreatEndlistAsFailure, cfg.DeepCheckWithFfmpeg, ct, trace, subtitles).ConfigureAwait(false);
             }
 
+            if (result.Ok && cfg.SaveDetailsAhead)
+            {
+                await SaveDetailsAsync(channel, cfg, ct).ConfigureAwait(false);
+            }
+
             return result;
         }
         catch (HttpRequestException ex)
@@ -548,6 +568,54 @@ public class PlexService
         catch (InvalidOperationException ex)
         {
             return (false, "token error: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Saves what Jellyfin needs to know before it plays a channel that has just passed its check. Somebody watching comes
+    /// first: then it is left to the next check.
+    /// </summary>
+    private async Task SaveDetailsAsync(PlexChannel channel, PluginConfiguration cfg, CancellationToken ct)
+    {
+        if (ActiveStreams.Any)
+        {
+            return;
+        }
+
+        try
+        {
+            var configured = cfg.ServerBaseUrl?.Trim().TrimEnd('/');
+            var opening = _firstOpen.BeginAhead(
+                LiveTvRegistrar.PlaylistPath,
+                server => PlaylistBuilder.StreamUrl(string.IsNullOrEmpty(configured) ? server : configured, cfg, channel),
+                channel.Name);
+            if (!await opening.WantedAsync().ConfigureAwait(false))
+            {
+                return;
+            }
+
+            // Two playlists, one of them perhaps twice, and a key.
+            await _client.WaitToCheckAsync(4, ct).ConfigureAwait(false);
+            var url = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
+            if (await _remuxer.SaveDetailsAsync(url, channel.Name, opening, ct).ConfigureAwait(false) is not { } saved)
+            {
+                return;
+            }
+
+            if (saved)
+            {
+                Interlocked.Increment(ref _detailsSaved);
+            }
+            else
+            {
+                _detailsFailed.Enqueue(channel.Name);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            // It says nothing about whether the channel works.
+            _detailsFailed.Enqueue(channel.Name);
+            _logger.LogDebug(ex, "Could not save the details of {Channel} ahead", channel.Name);
         }
     }
 

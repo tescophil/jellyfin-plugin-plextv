@@ -53,6 +53,10 @@ filters for groups and channel names.
 Turn checks on or off, hide failing channels, how many failures in a row before hiding (2) and how many channels are
 checked at once (3). The optional ffmpeg check is slower and not needed.
 
+**Make the first open of each channel fast** (on): the check also saves the details Jellyfin needs before it plays a channel. The
+first check takes a few MB of each channel and is slower, because Plex limits the number of requests; after that only new ones and
+those Jellyfin has cleared out (after 30 days at most). Left to the next check while somebody is watching a Plex channel.
+
 ## Playback
 
 Video mode: **Copy** (default, almost no CPU) or re-encode everything to **720p** / **1080p** for servers whose
