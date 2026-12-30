@@ -9,6 +9,22 @@
     "imageUrl": "https://raw.githubusercontent.com/tescophil/jellyfin-plugin-plextv/main/assets/logo.png",
     "versions": [
       {
+        "version": "1.4.31.12",
+        "changelog": "- **A channel that never starts, even though its stream is fine.** Jellyfin examines a channel once and keeps what it finds for 30 days. If the stream was broken just then, it saves a picture without a size, and the channel can't start. When you open a channel with such details, or its stream is checked, the plugin now removes them and has the channel examined again. Good details are left alone.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.31/plex-tv_1.4.31.12.zip",
+        "checksum": "9e0115b6767cb02aab4691d5d74fda7e",
+        "timestamp": "2026-12-30T21:20:38Z"
+      },
+      {
+        "version": "1.4.31.11",
+        "changelog": "Build for Jellyfin 10.11.x.\n\n- **A channel that never starts, even though its stream is fine.** Jellyfin examines a channel once and keeps what it finds for 30 days. If the stream was broken just then, it saves a picture without a size, and the channel can't start. When you open a channel with such details, or its stream is checked, the plugin now removes them and has the channel examined again. Good details are left alone.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/tescophil/jellyfin-plugin-plextv/releases/download/v1.4.31/plex-tv_1.4.31.11.zip",
+        "checksum": "066d8b3a2a36d89e4ff4ec0d31bcac4f",
+        "timestamp": "2026-12-30T21:20:38Z"
+      },
+      {
         "version": "1.4.30.12",
         "changelog": "- **Channels whose picture broke up or never came.** Some channels send the stream's clock in small packets of their own, which the plugin numbered wrongly. ffmpeg then took parts of the picture for lost and threw frames away. Found on Sky's channels in the Samsung TV plugin; Plex TV channels that send their clock this way are fixed too.",
         "targetAbi": "12.0.0.0",
