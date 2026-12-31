@@ -13,6 +13,8 @@ It is built on the same design as the [Pluto TV plugin](https://github.com/tesco
 
 ## What it does
 
+- **A message when a channel is down.** You see the channel's logo and "Sorry, this channel is temporarily unavailable"
+  instead of a playback error, and the channel starts by itself when it is back.
 - **One-click setup.** Install the plugin and restart Jellyfin. The plugin adds its own M3U tuner and XMLTV guide
   to Live TV, fetches the channels, checks them and loads the guide by itself.
 - **Signs in anonymously.** Plex's free channels need a token; the plugin gets an anonymous one from plex.tv and

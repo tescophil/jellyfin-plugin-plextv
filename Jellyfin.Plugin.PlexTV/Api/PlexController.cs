@@ -281,22 +281,18 @@ public class PlexController : ControllerBase
             [PlaylistBuilder.StreamUrl(BaseUrl(), Cfg, channel), $"{Request.Scheme}://{Request.Host}{Request.PathBase}{Request.Path}{Request.QueryString}"],
             channel.Name);
 
-        // Get the stream address before answering, so a Plex outage gives Jellyfin a clean error.
-        string firstUrl;
-        try
+        // A restart after a failure asks Plex for a new token, in case the old one stopped working. Not every time: a dead
+        // channel is tried again every 30 seconds.
+        // When it can't be opened, or the channel is dead, the viewer gets a message instead of an error: after a playback
+        // error Jellyfin's web player shows no picture on any channel until it is closed.
+        var renewed = DateTime.MinValue;
+        async Task<string> GetUrl(bool fresh, CancellationToken token)
         {
-            firstUrl = await _client.GetStreamUrlAsync(channel, false, ct).ConfigureAwait(false);
+            var renew = fresh && DateTime.UtcNow - renewed > TimeSpan.FromMinutes(10);
+            var url = await _client.GetStreamUrlAsync(channel, renew, token).ConfigureAwait(false);
+            renewed = renew ? DateTime.UtcNow : renewed;
+            return url;
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
-        {
-            _logger.LogWarning(ex, "Could not get a Plex token for a stream request");
-            Response.StatusCode = StatusCodes.Status502BadGateway;
-            return;
-        }
-
-        // A restart after a failure asks Plex again with a new token, in case the old one stopped working.
-        async Task<string> GetUrl(bool fresh, CancellationToken token) =>
-            fresh ? await _client.GetStreamUrlAsync(channel, true, token).ConfigureAwait(false) : firstUrl;
 
         var name = channel.Name;
         Response.StatusCode = StatusCodes.Status200OK;
@@ -316,7 +312,7 @@ public class PlexController : ControllerBase
         var guard = StopWhenUnwatchedAsync(name, streamCts, running);
         try
         {
-            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening).ConfigureAwait(false);
+            await _remuxer.CopyToAsync(GetUrl, Response.Body, name, streamCts.Token, running, () => _subtitles.Saw(channel.Key, SubtitleTrack.WebVtt, "HLS", DateTime.UtcNow), opening, () => ChannelLogos.Card(channel)).ConfigureAwait(false);
         }
         finally
         {
