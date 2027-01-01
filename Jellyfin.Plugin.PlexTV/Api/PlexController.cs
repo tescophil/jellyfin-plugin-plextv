@@ -502,6 +502,8 @@ public class PlexController : ControllerBase
                 s.Started,
                 Seconds = (long)(now - s.Started).TotalSeconds,
                 FfmpegPid = pid,
+                Source = s.Picture?.Label,
+                SourceDetail = s.Picture?.Detail,
                 FeedCpu = cpu.Of(pid),
 
                 // Two streams of one channel can't be told apart here, so its playback counts once.

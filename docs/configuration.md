@@ -62,6 +62,11 @@ those Jellyfin has cleared out (after 30 days at most). Left to the next check w
 Video mode: **Copy** (default, almost no CPU) or re-encode everything to **720p** / **1080p** for servers whose
 transcoder struggles when the picture size changes. **Refresh Jellyfin's guide** after each guide update (on).
 
+**Stop transcodes this server can't keep up with** (on): when Jellyfin transcodes a channel for a player and falls more than four seconds
+behind real time with the CPU fully used, the plugin stops that transcode and shows the viewer a message. It remembers this until
+Jellyfin's transcoding settings change: for a week for pictures larger than 1080p (then for all channels with the same kind of picture), and for an hour for others.
+The Log tab says when it happens and how fast the transcode was.
+
 ## Sources
 
 The known regions (`code,ip-address` per line; blank uses the built-in list of 17 countries), the plex.tv token endpoint, the live TV provider address (`https://epg.provider.plex.tv`), how often to get a new
